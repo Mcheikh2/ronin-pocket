@@ -64,12 +64,18 @@ pub struct LogFile {
     pub path: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentLink {
     /// Port of pocket-agent on the server's loopback.
     pub port: u16,
-    /// Bearer token, enrolled over SSH or pasted by the user.
-    pub token: Option<String>,
+    /// Bearer token, enrolled over SSH or pasted by the user. Zeroized when dropped, like the keys.
+    pub token: Option<Zeroizing<String>>,
+}
+
+impl std::fmt::Debug for AgentLink {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgentLink").field("port", &self.port).field("token", &self.token.as_ref().map(|_| "(hidden)")).finish()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -321,7 +327,8 @@ impl VaultData {
     }
 
     pub fn set_agent_token(&mut self, id: &str, token: String) -> Result<(), StoreError> {
-        let token = token.trim().to_string();
+        let token = Zeroizing::new(token);
+        let token = Zeroizing::new(token.trim().to_string());
         if token.len() < 32 || token.len() > 128 || !token.bytes().all(|b| b.is_ascii_alphanumeric()) {
             return Err(invalid("agent token must be 32 to 128 letters and digits"));
         }
@@ -473,6 +480,7 @@ mod tests {
         d.set_agent_token("s1", "a".repeat(64)).unwrap();
         d.update_server("s1", input()).unwrap();
         assert!(d.server("s1").unwrap().agent.as_ref().unwrap().token.is_some(), "same port keeps it");
+        assert!(!format!("{:?}", d.server("s1")).contains(&"a".repeat(64)), "debug output hides the token");
         let mut i = input();
         i.agent_port = Some(47262);
         d.update_server("s1", i).unwrap();
@@ -486,7 +494,7 @@ mod tests {
         assert!(d.set_agent_token("s1", "short".into()).is_err());
         assert!(d.set_agent_token("s1", format!("{}!", "a".repeat(40))).is_err());
         assert!(d.set_agent_token("s1", format!(" {} \n", "b".repeat(64))).is_ok());
-        assert_eq!(d.server("s1").unwrap().agent.as_ref().unwrap().token.as_deref(), Some("b".repeat(64).as_str()));
+        assert_eq!(d.server("s1").unwrap().agent.as_ref().unwrap().token.as_ref().map(|t| t.as_str()), Some("b".repeat(64).as_str()));
     }
 
     #[test]

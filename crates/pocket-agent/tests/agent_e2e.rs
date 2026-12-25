@@ -276,7 +276,7 @@ async fn agent_end_to_end() {
         port: SSH_PORT,
         user: "deploy".into(),
         key_id: "k".into(),
-        agent: Some(AgentLink { port: 47264, token: Some(enrolled.clone()) }),
+        agent: Some(AgentLink { port: 47264, token: Some(enrolled.clone().into()) }),
         log_files: vec![],
         units: vec![],
         created_at: 0,
