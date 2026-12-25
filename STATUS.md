@@ -1,31 +1,43 @@
 # Ronin Pocket: status
 
-Status: **alpha**, 2026-12-25. Built for RONIN Labs as S12 by one build agent.
+Status: **alpha**, version **0.1.1**, 2026-12-26. Built for RONIN Labs as S12 by one build agent.
 
 **Independent review, 2026-12-25: verified with issues** ([VERIFICATION.md](VERIFICATION.md)). A fresh
 clone reproduced the build and all 147 tests; the review found and fixed one medium security gap (text
 from a modified agent was not made visible: U+202E could make version 1.4.2 read "2.4.1") and four low
-issues, added tests for each, and rebuilt the release folder. 151 tests pass now.
+issues, added tests for each, and rebuilt the release folder.
+
+**Wave-3 improvement pass, 2026-12-25 and 26** ([VERIFICATION.md, Wave 3 improvements](VERIFICATION.md#wave-3-improvements)):
+version 0.1.1. The tests no longer write to the user's temp folder and remove their own folders, also
+when they fail. Three of the review's low issues are fixed, each with a test that failed before:
+
+* A crafted vault could make one unlock try cost 9.5 s and 1 GiB. Now the worst case is 1.1 s and
+  283 MiB.
+* The agent's accept loop could spin.
+* The `Bearer` scheme was case-sensitive.
+
+The atomic write now has a crash test, and `cargo audit` and `npm audit` found nothing. The release is
+a versioned zip, started once from an unpacked copy. 161 tests pass.
 
 Every required feature works in the **Windows build** at phone-sized windows (390x844 and 412x915)
-against a test lab on 127.0.0.1. The app has **never been built for or run on a phone**: the Android
-SDK and NDK are on the build machine, but the Rust Android targets are not, and adding them would
-have changed the user's Rust toolchain outside this folder. `pocket-agent` has only been built and run
-on Windows.
+against a test lab on 127.0.0.1. The app has **never been built for or run on a phone**: Android needs
+the Android SDK, the NDK and the Rust Android targets, which must not be installed in this studio run
+(the builder reported an SDK and NDK on the machine; that folder is outside ronin-apps and was not
+checked). `pocket-agent` has only been built and run on Windows.
 
 ## What was run
 
 | Check | Result | Where |
 | --- | --- | --- |
-| `node scripts/test-all.mjs` (release build), after the review | 151 passed, 0 failed: Rust 112 (incl. SSH and agent end-to-end), frontend unit 15, UI end-to-end 24 steps; TypeScript check clean | [tests/last-run.txt](tests/last-run.txt) |
-| `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` | clean on the final code (re-run after the review's fixes) | [docs/VERIFICATION.md](docs/VERIFICATION.md), [VERIFICATION.md](VERIFICATION.md) |
-| `node scripts/measure.mjs --profile release` | startup, vault, memory, refresh, log latency, agent throughput; re-run by the review at `bfb89cf` with matching numbers | [docs/PERFORMANCE.md](docs/PERFORMANCE.md), [VERIFICATION.md](VERIFICATION.md#3-measurements-re-run) |
-| `node scripts/screenshots.mjs --profile release` | 11 captures of the release build, each opened and checked | [docs/screenshots/](docs/screenshots/README.md) |
-| Newcomer path from a fresh clone: `npm ci`, `npm run build:app`, `npm run build:tools`, `npm test` | GREEN, 147 passed, 0 failed (builder at `012b609`; reviewer again at `bfb89cf`) | [docs/VERIFICATION.md](docs/VERIFICATION.md), [VERIFICATION.md](VERIFICATION.md) |
-| Review checks: `tests/review/hostile-agent.mjs`, `vault-cases.mjs`, `agent-probe.mjs` | a fake hostile agent shown as text (fixed build), 7 damaged or crafted vaults refused with files untouched, agent probes answered as documented | [VERIFICATION.md](VERIFICATION.md) |
-| `npm audit` / `cargo audit` | 0 vulnerabilities / **not run** (cargo-audit not installed) | [VERIFICATION.md](VERIFICATION.md) |
+| `node scripts/test-all.mjs` (release build), wave 3 | 161 passed, 0 failed: Rust 120 (incl. SSH and agent end-to-end and the atomic-write crash test), frontend unit 15, UI end-to-end 26 steps; TypeScript check clean; no test folder or temporary file left behind | [tests/last-run.txt](tests/last-run.txt) |
+| `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` | clean on the final code | [VERIFICATION.md](VERIFICATION.md#wave-3-improvements) |
+| `cargo audit` 0.23.0 / `npm audit` | 0 vulnerabilities and 0 warnings in 464 crates / 0 vulnerabilities (2026-12-26) | [docs/cargo-audit.txt](docs/cargo-audit.txt) |
+| `node scripts/release.mjs --out ../../builds/ronin-pocket`, then `node scripts/smoke-release.mjs ../../builds/ronin-pocket` | `ronin-pocket-0.1.1-windows-x64.zip` from commit `d5c4613`; checksums OK; the unpacked app passed 16 of 16 smoke checks | `builds/ronin-pocket/BUILD.txt`, `SHA256SUMS.txt`, `SMOKE-TEST.txt` |
+| Review checks: `tests/review/hostile-agent.mjs`, `vault-cases.mjs`, `agent-probe.mjs` | a fake hostile agent shown as text; 9 damaged or crafted vaults refused with files untouched (0.1.1: the old KDF ceiling is refused); agent probes answered as documented (lower-case `bearer` accepted since 0.1.1) | [VERIFICATION.md](VERIFICATION.md) |
+| `node scripts/measure.mjs --profile release` | startup, vault, memory, refresh, log latency, agent throughput; re-run by the review at `bfb89cf` with matching numbers; not re-run for 0.1.1 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
+| `node scripts/screenshots.mjs --profile release` | 11 captures of the release build, each opened and checked, plus 3 review captures and 1 wave-3 capture | [docs/screenshots/](docs/screenshots/README.md) |
+| Newcomer path from a fresh clone: `npm ci`, `npm run build:app`, `npm run build:tools`, `npm test` | GREEN, 147 passed, 0 failed (builder at `012b609`; reviewer again at `bfb89cf`); not repeated for 0.1.1 | [docs/VERIFICATION.md](docs/VERIFICATION.md), [VERIFICATION.md](VERIFICATION.md) |
 | `examples/deploy-hook.sh` against a local agent, and `npm run try-lab` through a pipe | both behave as documented | [docs/VERIFICATION.md](docs/VERIFICATION.md) |
-| `node scripts/release.mjs --out ../../builds/ronin-pocket` | rebuilt by the review from `d715c2b` (with the fixes), checksums OK, started once from there | `builds/ronin-pocket/BUILD.txt`, `SHA256SUMS.txt`, `SMOKE-TEST.txt` |
 | Accessibility | axe-core, touch targets, overflow, keyboard at both sizes | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
 | `.github/workflows/ci.yml` | **not run** (written only; no remote) | |
 
@@ -39,25 +51,27 @@ on Windows.
 | Application logs | Working: agent cursor and `tail -F` over SSH, filters, hostile text kept as text (and, since the review, every other text an agent sends) |
 | Project status | Working: version, environment and state per project |
 | Service monitoring | Working: tcp, http, process checks in the agent; systemd over SSH against the test server. The agent's systemd check is untested on Linux |
-| Secure credential storage | Working: Argon2id + XChaCha20-Poly1305 vault, throttle, auto-lock, no OS keychain |
+| Secure credential storage | Working: Argon2id + XChaCha20-Poly1305 vault, KDF floor and ceiling, crash-tested atomic writes, throttle, auto-lock, no OS keychain |
 | Responsive mobile-native design | Working at phone sizes on Windows; **not run on a phone** |
 
 Untested parts, limitations and blockers are listed in [ronin.project.json](ronin.project.json), the
 README's Limitations and [SECURITY.md](SECURITY.md).
 
-## Open issues from the review
+## Open issues
 
-Never run on a phone (high); pocket-agent never built or run on Linux (medium); no `cargo audit`, CI
-never run, local users can tie up the agent's 32 connection slots, no screen-reader run (low). The
-full list with severities is in [VERIFICATION.md](VERIFICATION.md#9-open-issues).
+Never run on a phone (high); pocket-agent never built or run on Linux (medium); CI never run, local
+users can tie up the agent's 32 connection slots, no screen-reader run, a crash during a vault write
+leaves an encrypted temporary file that nothing removes, and the atomic write under a power cut is
+untested (low). The list with severities is in
+[VERIFICATION.md](VERIFICATION.md#w5-still-open).
 
 ## Blockers
 
-* Android: needs `rustup target add` for the Android targets (outside ronin-apps), then
-  `npx tauri android init` and `npx tauri android build`.
+* Android: needs the Android SDK and NDK and `rustup target add` for the Android targets (all outside
+  ronin-apps), then `npx tauri android init` and `npx tauri android build`.
 * iOS: needs macOS and Xcode.
 
 ## Next
 
 See [ROADMAP.md](ROADMAP.md): run on a phone, a Linux build of pocket-agent, an end-to-end test against
-OpenSSH, fuzzing.
+OpenSSH, fuzzing, both audits in CI.

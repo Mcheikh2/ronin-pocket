@@ -190,7 +190,7 @@ The agent's config file is described in [examples/pocket-agent.example.toml](exa
 | Platform | State |
 | --- | --- |
 | Windows 11 x64 (app) | Built and tested: every test suite, phone-sized windows, screenshots. |
-| Android (app) | **Not built.** The Android SDK and NDK are present on the build machine, but the Rust Android targets are not, and adding them was out of bounds for this build. The code is ready for it (`tauri::mobile_entry_point`, one window, no desktop-only plugins); `npx tauri android init` and `npx tauri android build` are the next step. |
+| Android (app) | **Not built.** It needs the Android SDK, the NDK and the Rust Android targets, which were not installed for this build (the first build agent reported an SDK and NDK on the machine; the Rust Android targets are certainly missing). The code is ready for it (`tauri::mobile_entry_point`, one window, no desktop-only plugins); `npx tauri android init` and `npx tauri android build` are the next step. |
 | iOS (app) | Not built (needs macOS and Xcode). |
 | Linux and macOS desktop (app) | Not built or tested. |
 | Linux (pocket-agent) | Written for it (`/proc` through sysinfo, `systemctl`), **not built or tested** from this repository yet. |
@@ -243,6 +243,8 @@ commands from a fresh clone, the deploy hook, `try-lab`, the release folder) is 
   tested against the scripted test server only.
 * The agent's http checks speak plain HTTP (meant for local health endpoints), not HTTPS.
 * The Windows build is not code-signed and has no installer.
+* A crash while the vault is being written can leave its temporary file (encrypted like the vault)
+  beside it; nothing removes it yet.
 
 The plan for these is in [ROADMAP.md](ROADMAP.md).
 

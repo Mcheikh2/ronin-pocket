@@ -240,3 +240,100 @@ At the end I deleted `.scratch/` (7.0 GB: the fresh clone with its `target`, log
 plus the scratch folders the Rust tests write) and `tests/.tmp/` (27 MB of test-lab and review
 folders). Both are git-ignored, and the tests recreate them. Every process I started (the app, pocket-agent, the test server
 and the Node scripts) was stopped by its own PID, and no port in 47260-47269 was left listening.
+
+## Wave 3 improvements
+
+**By:** the wave-3 improvement agent (roles: Rust engineer, mobile application engineer, release
+engineer). **Dates:** 2026-12-25 and 2026-12-26. **Started from:** `dda0b79` (the review's last commit).
+**Version:** 0.1.0 to **0.1.1** (studio decision D-026). Sections 1 to 10 above are the review's record
+and are left as they were; this section is the record of the pass. Decisions are W1 to W9 in
+[docs/DECISIONS.md](docs/DECISIONS.md). Every command ran on the build machine (Windows 11, Ryzen 9
+7900X) with TMP, TEMP and TMPDIR pointed at a git-ignored folder inside this repository, and every
+windowed run went through the studio's `tools/gpu-slot.sh`.
+
+### W.1 Changes and why
+
+| Commit | Change | Why | Test (fails before, passes after) |
+| --- | --- | --- | --- |
+| `ec6b13f` | Test folders live under `.scratch/test-tmp` (Rust, `pocket_proto::testdir::TestDir`, removed on drop, also while a failing test unwinds) and `tests/.tmp` (UI lab, which now also removes its WebView2 profile). `scripts/test-all.mjs` runs every suite with TMP, TEMP and TMPDIR in `.scratch/tmp-test-all` and fails if a suite leaves a test folder. | The Rust tests used `std::env::temp_dir()` and never removed what they made: 301 folders of this project were in the user's temp folder (task 1, D-031). | `testdir::a_test_folder_is_in_the_repository_and_removed_even_when_the_test_panics`; `vault::test_folders_are_in_the_repository_and_removed_even_when_a_test_fails` (failed before: the folder was made in TMP); `testdir::no_test_or_script_uses_the_system_temp_folder` (failed before, naming 6 files). |
+| `34bc5e9` | pocket-agent waits 50 ms, doubling to 1 s, after an accept error that is not about one connection, and logs one line per run of failures. | Review open issue (low): the accept loop retried at once and could spin, for example when out of file handles. | `server::tests::a_failing_accept_is_retried_after_a_pause_not_in_a_tight_loop` (a listener whose accept always fails: 26,955 calls in 300 ms before, 3 after), `pauses_grow_to_a_second_and_connection_errors_retry_at_once`. |
+| `96759ed` | The `Bearer` scheme name is matched in any case, with one or more spaces before the token; the token is still compared exactly and in constant time. | Review open issue (low); RFC 9110 and RFC 6750. | `token::authorization_header_rules` (failed before on `bearer`); it also refuses `Bearer<token>`, `Bearerx <token>` and a trailing space. |
+| `9d40fe5`, `be4d9dd` | KDF ceiling 256 MiB, 8 passes, 4 lanes (was 1 GiB, 16, 8). | Review open issue (low): a crafted vault inside the old ceiling cost 9.5 s and 1 GiB per unlock try (measured below). The app only writes 64 MiB, 3 passes, 1 lane, so no vault it made is affected. | `vault::settings_that_would_cost_a_phone_too_much_are_refused_before_any_work` (failed before: "1048576 KiB, 16 passes, 8 lanes was accepted"). |
+| `be4d9dd` | Version 0.1.1 in Cargo.toml, package.json, package-lock.json and tauri.conf.json. `scripts/release.mjs` writes `ronin-pocket-<version>-windows-x64.zip` with BUILD.txt and SHA256SUMS.txt; new `scripts/smoke-release.mjs`. | Task 2 (D-026). The 0.1.0 folder held loose files with no version in their names. | The smoke test below. |
+| `12463d5`, `b000906`, `d163a71` | Fault injection for the atomic write: `fsutil::a_writer_killed_at_any_moment_leaves_the_old_or_the_new_file`. | Review open issue (low): the atomic write had no fault injection. | No code was wrong, so nothing could fail before. Instead a mutation check (below) shows the test catches a writer that is not atomic. `12463d5` failed clippy in the new test (an unbounded `for` loop); `b000906` fixed it. |
+| `8201f44` | UI end-to-end steps for the COPY button (with a stubbed clipboard, so the user's clipboard is never written) and the AUTO theme (system setting emulated in the page). | Both were listed as untested in the manifest. | 26 of 26 UI steps pass (24 before). |
+| `ef8199f` | Docs: CHANGELOG `[0.1.1]`, SECURITY, ARCHITECTURE, README, CONTRIBUTING, ROADMAP, decisions W6 to W9, `docs/cargo-audit.txt`, one capture. | | |
+
+### W.2 Commands and their real results
+
+| Command | Result |
+| --- | --- |
+| `cargo test --workspace` at `dda0b79`, TMP in `.scratch/measure-before/tmp` | exit 0, 112 passed, 27 s. **25 folders (786 KB) left in TMP**: 17 `ronin-pocket-vault-test-*`, 7 `pocket-agent-deploys-*`, 1 `pocket-agent-logs-*`. Also left in `.scratch/`: `agent-e2e` (13 KB) and `app-tests` with 5 folders (16 KB). |
+| The same at `ec6b13f`, TMP in `.scratch/measure-after/tmp` | exit 0, 116 passed, 24 s. **0 folders left in TMP, 0 in `.scratch/test-tmp`.** |
+| `node tests/e2e/ui-e2e.mjs --profile release` at `dda0b79` (old lab) | 24 passed, 44.3 s. 0 entries in TMP; `tests/.tmp` kept `ui-e2e` (15 KB), `ui-e2e-result.json` (4 KB) and `webview2-profile` (8,001 KB). |
+| The same with the new lab (`ec6b13f`) | 24 passed, 43.4 s. 0 entries in TMP; only `ui-e2e-result.json` was left, which `test-all.mjs` reads and deletes. |
+| `cargo fmt --all --check`; `cargo clippy --workspace --all-targets -- -D warnings` | clean at `d163a71`, the last commit that changed Rust code (re-run after every code change; the two findings in my own new tests were fixed). |
+| `cargo test -p pocket-proto a_writer_killed -- --nocapture`, 3 runs at `d163a71` | 3 of 3 pass, about 4 s each; each run: "16 of 16 kills landed while the temporary file was being written", 37 to 41 reads in between, every read and every file after a kill whole. |
+| Mutation check (working copy only, restored with the committed file): `write_atomic` replaced by `File::create`, `write_all` and `sync_all` on the file itself | The first version of the test (kills only) passed 16 of 16 rounds: on Windows a kill cannot split one `WriteFile` call and most of each cycle is the flush. With the reads (`d163a71`): 3 of 3 runs **fail**, "a reader found the file cut or mixed (0 bytes)" in rounds 0, 3 and 0. |
+| A defect in my own first version of the crash test, found during the mutation check | When a round failed, the writer process kept running (one process, PID 13928, writing into `.scratch/test-tmp`) and held the shell's output pipe, so the shell waited. I stopped the background shell and that process by its PID. `d163a71` kills the writer when its handle is dropped, also while a failing round unwinds, and the writer gives up by itself after a minute; the 3 mutant runs after the fix left 0 writer processes. |
+| `node tests/review/vault-cases.mjs .scratch/old-0.1.0/ronin-pocket.exe` (the 0.1.0 app of `builds/ronin-pocket`, SHA-256 `a9a95621d0acf08c...`) | exit 0, 8 cases refused, files untouched. `old-ceiling-kdf` (1 GiB, 16 passes, 8 lanes): header accepted, the unlock try ends in `wrong_pin` after **9,506 ms**, peak working set **1,050.8 MiB**, peak private 1,032.2 MiB. |
+| `node tests/review/vault-cases.mjs <unpacked zip>/ronin-pocket.exe` (the shipped 0.1.1 app) | exit 0, **9 cases refused, files untouched**. `old-ceiling-kdf`: VAULT UNREADABLE before any key derivation, peak 27.1 MiB (6.5 MiB private). `new-ceiling-kdf` (256 MiB, 8 passes, 4 lanes: the most a file may ask for now): `wrong_pin` after **1,122 ms**, peak **282.9 MiB** (262.7 MiB private). The same source built before the release gave 1,233 ms and 282.8 MiB. The other 7 cases are as in 0.1.0 (random ciphertext: `wrong_pin` after 117 ms, 90.9 MiB). |
+| `node tests/review/vault-cases.mjs "" old-ceiling-kdf docs/screenshots/wave3-vault-old-ceiling-refused.png` | exit 0, 9 of 9 refused; the capture was opened and checked (VAULT UNREADABLE with the numbers, not blank). |
+| `node tests/review/agent-probe.mjs <agent>`, 0.1.0 agent and the shipped 0.1.1 agent | Lower-case `bearer`: **401 before, 200 after**. Every other answer is unchanged: no or wrong token 401; traversal, encoded dots, absolute path and chunked body 400; 9 KiB header and 20 KB body 413; a client that never finishes 400 after about 5 s; the 33rd connection reset; 200 again once slots are free. |
+| `cargo install cargo-audit --version 0.23.0 --locked --root .scratch/tools --target-dir .scratch/tools-target` | exit 0, 328 s. Licence Apache-2.0 OR MIT (`cargo info`). Both folders deleted afterwards (W7). |
+| `.scratch/tools/bin/cargo-audit.exe audit --db .scratch/advisory-db --file Cargo.lock` | exit 0, 102 s. RustSec database at `bc59f0e` (2026-12-24), 1,691 advisories, 464 crates: **0 vulnerabilities, 0 warnings** (the `--json` report: `found: false`, no warnings of any kind). Record: [docs/cargo-audit.txt](docs/cargo-audit.txt). |
+| `npm audit` | found 0 vulnerabilities |
+| `cargo test --workspace --no-run` | exit 0, 70 s |
+| `node scripts/test-all.mjs` (release build) on a clean tree at `ef8199f`, through `gpu-slot.sh` | **GREEN, 161 passed, 0 failed**, 78 s: Rust 120 (pocket_agent 29, agent_e2e 1, pocket_core 59, pocket_proto 19, pocket_testserver 3, ssh_e2e 1, ronin_pocket_lib 8), frontend unit 15, TypeScript clean, UI end-to-end 26 steps, and the new temporary-files check: 0 test folders left in `.scratch/test-tmp` or `tests/.tmp`, 0 entries left in TMP. Cargo also lists 1 ignored test: the crash test's helper, which the crash test runs as a child process 16 times; it is not a test of its own. Committed as [tests/last-run.txt](tests/last-run.txt) in `d5c4613`. |
+| `node scripts/release.mjs --out ../../builds/ronin-pocket` on a clean tree at `d5c4613` | exit 0, 125 s. Replaced the 0.1.0 folder with `ronin-pocket-0.1.1-windows-x64.zip` (4,743,116 bytes: both programs, LICENSE, THIRD_PARTY_NOTICES.md, README.md, the B612 licence, BUILD.txt and the examples), BUILD.txt (names `d5c4613344e082f404d3a12e886a263b134565c5`) and SHA256SUMS.txt. |
+| `node scripts/smoke-release.mjs ../../builds/ronin-pocket`, through `gpu-slot.sh` | exit 0, 4.9 s, **16 of 16 checks PASS**: sums match; the zip unpacks into one folder with the 9 expected files; `pocket-agent.exe version` prints "pocket-agent 0.1.1 (API 1)"; `ronin-pocket.exe` carries product version 0.1.1; the unpacked app opens on the lock screen in 704 ms at 390x844, creates a vault, makes an ed25519 key, locks and unlocks, writes an `RPVAULT` file, logs no console error and exits with code 0 when its window closes. Written to `builds/ronin-pocket/SMOKE-TEST.txt` and added to the sums. |
+| `sha256sum -c SHA256SUMS.txt` in `builds/ronin-pocket` | 3 of 3 OK (the zip, BUILD.txt, SMOKE-TEST.txt) |
+| SHA-256 of the programs in the zip against `target/release` | equal: `pocket-agent.exe` `4aee14c6...`, `ronin-pocket.exe` `7c65fd9f...` |
+
+### W.3 Measurements, before and after
+
+| What | Before | After | Method |
+| --- | --- | --- | --- |
+| Folders a Rust test run leaves outside the repository | 25 (786 KB) per run | 0 | `cargo test --workspace` with TMP pointed at an empty folder; count what is left in it |
+| Test folders a Rust test run leaves inside the repository | 2 (`agent-e2e`, `app-tests` with 5 folders; 29 KB) | 0 | the same runs; count what is left under `.scratch/` |
+| What a UI end-to-end run leaves in `tests/.tmp` | 3 entries, 8,020 KB (WebView2 profile 8,001 KB) | 1 entry, 4 KB (the result file, deleted by `test-all.mjs`) | `node tests/e2e/ui-e2e.mjs --profile release`, then list `tests/.tmp` |
+| Accept attempts in 300 ms when every accept fails | 26,955 | 3 (3 runs) | the unit test's failing listener, counted by the test |
+| Most expensive unlock try a crafted vault can cause | 9,506 ms, peak 1,050.8 MiB working set (1 GiB, 16 passes, 8 lanes) | 1,122 ms, peak 282.9 MiB (256 MiB, 8 passes, 4 lanes); the old worst case is refused with a 27.1 MiB peak | `tests/review/vault-cases.mjs`: time of the `vault_unlock` call in the page; PeakWorkingSetSize and PeakPageFileUsage of the app process from Win32_Process |
+| Lower-case `bearer` scheme | 401 | 200 | `tests/review/agent-probe.mjs` |
+| Rust test time | 27 s (112 tests) | 29.5 s (120 tests; the crash test takes about 4 s) | `cargo test --workspace`, then the Rust step of `test-all.mjs` |
+| Release size | loose files: `ronin-pocket.exe` 12,024,320 bytes, `pocket-agent.exe` 1,823,744 bytes | zip 4,743,116 bytes holding `ronin-pocket.exe` 12,021,760 bytes and `pocket-agent.exe` 1,827,328 bytes | file sizes |
+
+The other figures in [docs/PERFORMANCE.md](docs/PERFORMANCE.md) (startup, memory, refresh and log
+latency, agent throughput) were not measured again for 0.1.1. The pass changed none of the code they
+time, except the accept loop. It only acts when accept fails.
+
+### W.4 The folders in the user's temp folder
+
+At the start of this pass (2026-12-25), the user's temp folder held 301 folders made by this project's
+earlier test runs, all dated 2026-12-25: 221 `ronin-pocket-vault-test-*`, 70 `pocket-agent-deploys-*`
+and 10 `pocket-agent-logs-*`. I listed their names and dates only and did not open or delete them (D-031).
+The studio's D-031 counts "about 239 `ronin-*` temp folders". The 80 `pocket-agent-*` folders do not
+match that pattern, so a cleanup by that pattern would have missed them. When I checked again on
+2026-12-26, none of the 301 were there any more. This pass did not remove them: no command of the pass
+addressed that folder, and every run had TMP, TEMP and TMPDIR inside the repository. No new folder of
+this project's names appeared there. One empty `playwright-artifacts-*` folder appeared at 00:36. That
+was after my last Playwright run had ended (00:34), so it belongs to another process.
+
+### W.5 Still open
+
+| Severity | Issue |
+| --- | --- |
+| high | Never built for or run on a phone. Android needs the Android SDK, the NDK and the Rust Android targets, which must not be installed in this studio run (the builder reported an SDK and NDK on the machine; that is outside ronin-apps and was not checked). iOS needs macOS. Back button, safe areas, the soft keyboard, Argon2id time on a phone CPU (now at most 8 passes over 256 MiB for a crafted file) and Android WebView differences are unknown. |
+| medium | pocket-agent never built or run on Linux. Agentless mode, `systemctl` and `tail -F` were tested only against the scripted test server, never against OpenSSH or a real shell. Needs a Linux machine. |
+| low | The CI workflow has never run (no remote, by the studio's rules). Neither audit runs in CI yet. |
+| low | Other local users on a server can keep the agent's 32 connection slots busy. Left on purpose (W9): the fix changes the transport and can only be tested on Linux. Documented in SECURITY.md. |
+| low | No screen-reader run (NVDA, TalkBack); nothing may be installed for it here. |
+| low | New, found by the crash test: a crash during a vault write leaves its temporary file (`.pocket.vault.<numbers>.tmp`, encrypted like the vault) beside the vault, and nothing removes it. Every one of the 16 kills in each run left one. It is not a secret in the clear, but it is disk space that is never reclaimed. Reported, not fixed (W9). |
+| low | The atomic write under a power cut is not tested (it needs a machine whose power can be cut). A process kill is now tested. |
+
+Untested, as before: refusing SSH host certificates (no test server presents one), the token file's
+permissions on Unix, ENROL AGENT against a real shell and the systemd unit. The system clipboard itself
+is still untested: the COPY step uses a stub.
+
+Fixed or done in this pass, from the review's list in section 9: the accept loop, the KDF ceiling, the
+`Bearer` scheme, fault injection for the atomic write (process kills) and the Rust dependency audit.

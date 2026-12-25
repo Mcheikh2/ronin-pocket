@@ -12,7 +12,7 @@
   "license": "Apache-2.0",
   "roles": ["Mobile engineer", "Rust engineer", "Defensive security engineer", "Product designer"],
   "status": "alpha",
-  "status_note": "Every required feature works in the Windows build at phone-sized windows (390x844 and 412x915) against a local test lab: the last full run passed 151 tests (112 Rust including the SSH and agent end-to-end tests, 15 frontend unit tests, 24 UI end-to-end steps) and the TypeScript check. An independent review on 2026-12-25 reproduced the builder's claims from a fresh clone (147 of 147, matching measurements), then fixed one medium security gap (text from a modified agent was not made visible, so U+202E could make version 1.4.2 read \"2.4.1\") and four low issues, with a test for each (VERIFICATION.md). It has never been built for or run on a phone: the builder reports the Android SDK and NDK on the build machine, but the Rust Android targets are not installed, and installing them was out of bounds. pocket-agent has only been built and run on Windows; its Linux build is untested. Mobile push notifications are out of scope (they need a hosted relay).",
+  "status_note": "Version 0.1.1 (2026-12-26). Every required feature works in the Windows build at phone-sized windows (390x844 and 412x915) against a local test lab: the last full run passed 161 tests (120 Rust including the SSH and agent end-to-end tests and a crash test of the atomic write, 15 frontend unit tests, 26 UI end-to-end steps), the TypeScript check, and a check that no test leaves files behind. An independent review on 2026-12-25 reproduced the builder's claims and fixed one medium security gap; the wave-3 pass then fixed three of the review's low issues (a crafted vault could make one unlock try cost 9.5 s and 1 GiB, now at most 1.1 s and 283 MiB; the agent's accept loop could spin; the Bearer scheme was case-sensitive), added fault injection for the atomic write, ran cargo audit (0 vulnerabilities, 0 warnings) and npm audit (0), stopped the tests from writing to the user's temp folder, and shipped a versioned zip that was started once from an unpacked copy (VERIFICATION.md, Wave 3 improvements). It has never been built for or run on a phone: Android needs the SDK, the NDK and the Rust Android targets, which must not be installed in this studio run. pocket-agent has only been built and run on Windows; its Linux build is untested. Mobile push notifications are out of scope (they need a hosted relay).",
   "working": [
     "Authorized SSH connections: russh client, ed25519 keys made in the app (only the public half shown), first-contact host-key confirmation with the SHA-256 fingerprint, pinning, a changed key blocks with no override, guarded forget and re-verify (SSH end-to-end test and UI end-to-end test against the scripted test server on 127.0.0.1)",
     "Server health: CPU, memory, load, uptime, disks and a two-minute chart, from pocket-agent through an SSH direct-tcpip channel or agentless over SSH exec (agent end-to-end test, UI end-to-end test, screenshots)",
@@ -21,11 +21,13 @@
     "Project status: each project's version, environment and state from its deploys and services (agent tests, UI end-to-end test, screenshot 02b)",
     "Application logs: backlog and live lines through the agent (cursor based) and tail -F over SSH; level and text filters; control and bidirectional characters shown as visible marks, never interpreted (UI end-to-end test with hostile lines)",
     "Text from a modified agent: every snapshot field, deploy event and log name is made visible and clipped, and log names that are not plain names are dropped (agent_client::hostile_agent_text_is_made_visible_and_clipped; tests/review/hostile-agent.mjs drives the real app against a fake hostile agent behind the SSH test server: 0 raw control or bidirectional characters on screen)",
-    "Secure credential storage: one vault file, Argon2id (64 MiB, 3 passes) and XChaCha20-Poly1305 with the header as associated data, atomic writes, refusal of damaged, truncated, wrong-typed and newer-version files, an unlock throttle (also for CHANGE PIN), auto-lock; no OS keychain (pocket-core unit tests, app tests, UI end-to-end test; tests/review/vault-cases.mjs starts the real app on 7 damaged or crafted vault files: all refused, files untouched)",
-    "Phone-sized interface: bottom navigation, touch targets of 44 px or more, pull to refresh, offline and lost-link banner, night and day themes, screen-reader labels; axe-core and keyboard checks at 390x844 and 412x915 (UI end-to-end test)",
-    "Agent API: token-authenticated, loopback-only, strict HTTP/1.1 subset with size and time limits (pocket-proto and pocket-agent tests; probed from outside by tests/review/agent-probe.mjs)",
-    "Release folder: node scripts/release.mjs builds from committed source and writes the two programs, LICENSE, THIRD_PARTY_NOTICES.md, the font licence, SHA256SUMS.txt and BUILD.txt to builds/ronin-pocket/",
-    "try-lab: npm run try-lab starts the test lab for trying the app by hand (checked with piped input)"
+    "Secure credential storage: one vault file, Argon2id (64 MiB, 3 passes) and XChaCha20-Poly1305 with the header as associated data, KDF settings refused outside 19 MiB/2 passes to 256 MiB/8 passes/4 lanes before any work, atomic writes (a writer process killed at 16 moments always leaves one whole file), refusal of damaged, truncated, wrong-typed and newer-version files, an unlock throttle (also for CHANGE PIN), auto-lock; no OS keychain (pocket-core and pocket-proto unit tests, app tests, UI end-to-end test; tests/review/vault-cases.mjs starts the real app on 9 damaged or crafted vault files: all refused, files untouched)",
+    "Phone-sized interface: bottom navigation, touch targets of 44 px or more, pull to refresh, offline and lost-link banner, night, day and AUTO themes (AUTO follows the system setting, emulated in the page), COPY of a public key with a fallback that shows the key (clipboard stubbed in the test), screen-reader labels; axe-core and keyboard checks at 390x844 and 412x915 (UI end-to-end test)",
+    "Agent API: token-authenticated (Bearer scheme in any case, token compared in constant time), loopback-only, strict HTTP/1.1 subset with size and time limits, a pause of 50 ms doubling to 1 s after a failed accept (pocket-proto and pocket-agent tests; probed from outside by tests/review/agent-probe.mjs)",
+    "Release: node scripts/release.mjs builds from committed source and writes ronin-pocket-0.1.1-windows-x64.zip (both programs, LICENSE, THIRD_PARTY_NOTICES.md, README.md, the font licence, the examples), BUILD.txt and SHA256SUMS.txt to builds/ronin-pocket/; node scripts/smoke-release.mjs unpacks the zip and starts the packaged app once (16 of 16 checks passed)",
+    "try-lab: npm run try-lab starts the test lab for trying the app by hand (checked with piped input)",
+    "Dependency audit: cargo audit 0.23.0 found 0 vulnerabilities and 0 warnings in the 464 crates of Cargo.lock, npm audit 0 vulnerabilities (2026-12-26, docs/cargo-audit.txt)",
+    "Clean test runs: every test folder lives inside the repository and is removed after its test, also when it fails; npm test fails if a suite leaves one behind (last run: 0 left)"
   ],
   "missing": [
     "Android and iOS builds: the app has never been built for or run on a phone",
@@ -38,12 +40,10 @@
     "examples/pocket-agent.service (systemd unit)",
     "Refusing SSH host certificates: the code path is not exercised (the test server presents plain keys)",
     "The agent token file's owner-only permissions on Unix",
-    "The AUTO theme (following the system setting); NIGHT and DAY are tested",
-    "The COPY button for a public key (not pressed in tests, to leave the machine's clipboard alone)",
     "A screen reader (NVDA, TalkBack): not run; accessibility rests on axe-core, labels, touch-target, overflow and keyboard checks",
-    "The vault's atomic write under a real crash or power loss: the test only leaves a stray temporary file; write, sync and rename were checked by reading",
-    "Rust dependency audit: cargo audit has not been run (npm audit: 0 vulnerabilities on 2026-12-25)",
-    "The CI workflow (.github/workflows/ci.yml): never run"
+    "The vault's atomic write under a power cut: a killed process is tested (fsutil crash test), a power cut needs hardware",
+    "The CI workflow (.github/workflows/ci.yml): never run",
+    "The system clipboard: the COPY step of the UI test uses a stub so that the user's clipboard is never written"
   ],
   "known_limitations": [
     "Never run on a phone; Windows desktop build only",
@@ -56,7 +56,8 @@
     "A copied vault file protected by a 6-digit PIN can be guessed offline in roughly 23 CPU-hours on the build machine; a passphrase is recommended",
     "Load average is not reported by the Windows build of the agent",
     "Other local users on a server can keep the agent's 32 connection slots busy and so keep the app from reaching it (they cannot read anything without the token)",
-    "The Windows build is not code-signed and has no installer"
+    "The Windows build is not code-signed and has no installer",
+    "A crash while the vault is written can leave its temporary file (encrypted like the vault) beside it; nothing removes it yet"
   ],
   "dependencies": [
     "Microsoft Edge WebView2 Runtime (Windows)",
@@ -74,18 +75,18 @@
   "build": {
     "ran": true,
     "ok": true,
-    "command": "node scripts/release.mjs --out ../../builds/ronin-pocket",
-    "artifact": "builds/ronin-pocket/ronin-pocket.exe and builds/ronin-pocket/pocket-agent.exe, rebuilt by the review from commit d715c2b with its fixes (commit, date and toolchain in builds/ronin-pocket/BUILD.txt; hashes in SHA256SUMS.txt; smoke test in SMOKE-TEST.txt)",
-    "date": "2026-12-25"
+    "command": "node scripts/release.mjs --out ../../builds/ronin-pocket, then node scripts/smoke-release.mjs ../../builds/ronin-pocket",
+    "artifact": "builds/ronin-pocket/ronin-pocket-0.1.1-windows-x64.zip (version 0.1.1, built from commit d5c4613; BUILD.txt, SHA256SUMS.txt and SMOKE-TEST.txt beside it)",
+    "date": "2026-12-26"
   },
   "tests": {
     "ran": true,
-    "passed": 151,
+    "passed": 161,
     "failed": 0,
     "skipped": 0,
     "command": "node scripts/test-all.mjs (release build by default)",
     "log": "tests/last-run.txt",
-    "date": "2026-12-25"
+    "date": "2026-12-26"
   },
   "screenshots": [
     { "file": "docs/screenshots/01-server-list.png", "caption": "Server list, night theme: annunciator tiles per server, master caution and warning lit, NO LINK banner, TEST SERVER plate on the scripted server, deploy badge (390x844, app content over CDP at 2x)", "kind": "native-window", "command": "node scripts/screenshots.mjs --profile release" },
@@ -101,7 +102,8 @@
     { "file": "docs/screenshots/10-native-window.png", "caption": "The whole native Windows window at 390x844 with its title bar", "kind": "native-window", "command": "node scripts/screenshots.mjs --profile release (uses tools/winshot.ps1)" },
     { "file": "docs/screenshots/review-hostile-agent-text.png", "caption": "Review capture, fixed build: a fake agent's U+202E, ESC and BEL characters in deploy events shown as \\u{...} text, the version reads 1.4.2, the <img onerror> text stays text (fake test data, messages start with 'fake agent:')", "kind": "native-window", "command": "node tests/review/hostile-agent.mjs \"\" after-fix docs/screenshots/review-hostile-agent-text.png (uses tools/winshot.ps1)" },
     { "file": "docs/screenshots/review-hostile-agent-before-fix.png", "caption": "Review capture of the defect, build of commit bfb89cf: the same fake agent's U+202E reorders the text after it, so version 1.4.2 reads '2.4.1' and the NEW badge 'WEN'", "kind": "native-window", "command": "node tests/review/hostile-agent.mjs <clone of bfb89cf>/target/release/ronin-pocket.exe before-fix docs/screenshots/review-hostile-agent-before-fix.png (uses tools/winshot.ps1)" },
-    { "file": "docs/screenshots/review-vault-unreadable.png", "caption": "Review capture, fixed build: a crafted vault asking for 4 GiB of Argon2id memory is refused before any work, VAULT UNREADABLE with the reason in plain numbers, the file untouched", "kind": "native-window", "command": "node tests/review/vault-cases.mjs \"\" hostile-kdf docs/screenshots/review-vault-unreadable.png (uses tools/winshot.ps1)" }
+    { "file": "docs/screenshots/review-vault-unreadable.png", "caption": "Review capture, fixed build: a crafted vault asking for 4 GiB of Argon2id memory is refused before any work, VAULT UNREADABLE with the reason in plain numbers, the file untouched", "kind": "native-window", "command": "node tests/review/vault-cases.mjs \"\" hostile-kdf docs/screenshots/review-vault-unreadable.png (uses tools/winshot.ps1)" },
+    { "file": "docs/screenshots/wave3-vault-old-ceiling-refused.png", "caption": "Version 0.1.1 refusing a crafted vault at the old KDF ceiling (1 GiB, 16 passes, 8 lanes), which 0.1.0 accepted at a cost of 9.5 s and 1 GiB per unlock try: VAULT UNREADABLE with the settings in plain numbers, the file untouched (crafted test data)", "kind": "native-window", "command": "node tests/review/vault-cases.mjs \"\" old-ceiling-kdf docs/screenshots/wave3-vault-old-ceiling-refused.png (uses tools/winshot.ps1)" }
   ],
   "performance": [
     { "metric": "Cold start to the lock screen", "value": "median 478 ms (runs 636, 462, 478 ms)", "method": "node scripts/measure.mjs on the build machine (Ryzen 9 7900X, Windows 11), release build: process spawn until the PIN keypad is in the page, read over CDP, fresh vault folder each run", "date": "2026-12-25" },
@@ -112,17 +114,20 @@
     { "metric": "Log line to screen", "value": "median 660 ms, max 1210 ms over 10 lines", "method": "a line appended to the agent's log until it appears in the LOGS pane, after a random pause; the app polls the agent every 1.5 s", "date": "2026-12-25" },
     { "metric": "pocket-agent memory (Windows build)", "value": "14.9 MiB working set (6.4 MiB private) after 33 s; 15.1 MiB after the throughput test", "method": "Win32_Process; the agent sampling once a second with 2 service checks, 1 log, 1 project", "date": "2026-12-25" },
     { "metric": "pocket-agent /v1/snapshot throughput", "value": "1500 req/s sequential (p50 0.58 ms, p95 1.16 ms); 2057 req/s with 8 in parallel (p95 5.49 ms)", "method": "Node over loopback, a new TCP connection per request, 3292-byte response", "date": "2026-12-25" },
-    { "metric": "Binary sizes", "value": "ronin-pocket.exe 11.5 MiB (12,024,320 bytes), pocket-agent.exe 1.7 MiB (1,823,744 bytes) after the review's fixes; 11.4 MiB and 1.7 MiB before them", "method": "release profile, symbols stripped; file sizes in builds/ronin-pocket (the other figures above are the builder's; the review re-ran measure.mjs at bfb89cf and got matching numbers, see VERIFICATION.md)", "date": "2026-12-25" }
+    { "metric": "Binary sizes", "value": "0.1.1: ronin-pocket-0.1.1-windows-x64.zip 4,743,116 bytes holding ronin-pocket.exe 12,021,760 bytes (11.5 MiB) and pocket-agent.exe 1,827,328 bytes (1.7 MiB); 0.1.0 after the review: 12,024,320 and 1,823,744 bytes", "method": "release profile, symbols stripped; file sizes from the zip listing (the other figures above are the builder's of 0.1.0, re-measured by the review at bfb89cf, not measured again for 0.1.1)", "date": "2026-12-26" },
+    { "metric": "Most expensive unlock try a crafted vault can cause", "value": "0.1.1: 1,122 ms and a peak of 282.9 MiB working set (256 MiB, 8 passes, 4 lanes, the new ceiling); 0.1.0: 9,506 ms and 1,050.8 MiB (1 GiB, 16 passes, 8 lanes), which 0.1.1 refuses with a 27.1 MiB peak", "method": "tests/review/vault-cases.mjs on the shipped app: time of the vault_unlock call in the page; PeakWorkingSetSize of the app process from Win32_Process", "date": "2026-12-26" },
+    { "metric": "Folders a Rust test run leaves outside the repository", "value": "0 (25 folders, 786 KB, per run before wave 3)", "method": "cargo test --workspace with TMP pointed at an empty folder, then a count of what is left", "date": "2026-12-26" },
+    { "metric": "pocket-agent accept attempts in 300 ms when every accept fails", "value": "3 (26,955 before wave 3)", "method": "server::tests::a_failing_accept_is_retried_after_a_pause_not_in_a_tight_loop, a listener whose accept always fails", "date": "2026-12-26" }
   ],
   "blockers": [
-    "Android build: needs the Rust Android targets added to the user's Rust toolchain (outside ronin-apps), which this build was not allowed to do; the builder reports the Android SDK and NDK 27 present (not checked by the review: the SDK folder is outside ronin-apps)",
+    "Android build: needs the Android SDK, the NDK and the Rust Android targets, which must not be installed in this studio run (the builder reported an SDK and NDK on the machine; that is outside ronin-apps and was not checked)",
     "iOS build: needs macOS and Xcode"
   ],
   "next_milestones": [
     "Android build, run on an emulator and a real phone, then fix what only a phone shows (back button, safe areas, keyboard, Argon2id time on a phone CPU)",
     "Build and test pocket-agent on Linux (systemd, /proc, the deploy hook and the systemd unit in examples/)",
     "End-to-end test against OpenSSH in CI on Linux, next to the scripted test server",
-    "Fuzzing of the HTTP subset, the agentless parsers and the vault reader; cargo audit and npm audit in CI",
+    "Fuzzing of the HTTP subset, the agentless parsers and the vault reader; cargo audit and npm audit in CI (both run by hand for 0.1.1)",
     "Windows code signing and an installer"
   ],
   "review": {
@@ -132,15 +137,12 @@
     "open_issues": [
       "high: never built for or run on a phone (Android or iOS); back button, safe areas, soft keyboard, Argon2id time on a phone CPU and Android WebView differences are unknown",
       "medium: pocket-agent never built or run on Linux; agentless mode, systemctl and tail -F tested only against the scripted test server, never OpenSSH or a real shell",
-      "low: no Rust dependency audit (cargo audit not run); npm audit reports 0 vulnerabilities",
-      "low: the CI workflow has never run",
-      "low: other local users on a server can keep the agent's 32 connection slots busy and so keep the app from reaching it (documented in SECURITY.md)",
-      "low: the agent's accept loop retries at once on an accept error and could spin if it runs out of file handles (code reading, not observed)",
-      "low: a crafted vault inside the KDF ceiling (1 GiB, 16 passes, 8 lanes) is accepted, so one unlock try could use up to 1 GiB on a phone; needs write access to the app's data folder",
+      "low: the CI workflow has never run (no remote); neither audit runs in CI",
+      "low: other local users on a server can keep the agent's 32 connection slots busy and so keep the app from reaching it (documented in SECURITY.md; the fix needs a Linux test)",
       "low: no screen-reader run; accessibility rests on axe-core, labels, touch-target, overflow and keyboard checks",
-      "low: the atomic-write test only leaves a stray temporary file; no fault injection",
-      "low: the agent compares the Bearer scheme case-sensitively (harmless: the app always sends Bearer)"
+      "low: a crash during a vault write leaves an encrypted temporary file beside the vault that nothing removes (found by the wave-3 crash test)",
+      "low: the atomic write under a power cut is not tested (a process kill is, since wave 3)"
     ]
   },
-  "updated": "2026-12-25"
+  "updated": "2026-12-26"
 }
