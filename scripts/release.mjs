@@ -7,7 +7,7 @@
 // The default folder is release/ronin-pocket-<version>-windows-x64 (git-ignored).
 // The test server (pocket-testserver) is a development tool and is not part of a release.
 import { createHash } from "node:crypto";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, execSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -58,23 +58,29 @@ const files = [
 ];
 for (const [from, to] of files) fs.copyFileSync(path.join(ROOT, from), path.join(out, to));
 
-const tool = (cmd, a) => {
+// Fixed version queries only (no user input), run through the shell so npm.cmd is found on Windows.
+const tool = (command) => {
   try {
-    return execFileSync(cmd, a, { cwd: ROOT, encoding: "utf8", shell: process.platform === "win32" }).trim().split(/\r?\n/)[0];
+    return execSync(command, { cwd: ROOT, encoding: "utf8" }).trim().split(/\r?\n/)[0];
   } catch {
     return "not found";
   }
 };
+const npmVersion = tool("npm -v");
+// The command as typed, with the output folder relative to the repository (no local paths).
+const shownArgs = args
+  .map((a, i) => (args[i - 1] === "--out" ? path.relative(ROOT, out).replace(/\\/g, "/") : a))
+  .map((a) => (/\s/.test(a) ? `"${a}"` : a));
 const buildTxt = `Ronin Pocket ${version} - Windows x64 release folder
 
 Built from commit: ${commit}${dirty ? " (with uncommitted changes)" : ""}
 Built on: ${new Date().toISOString()}
 Machine: ${os.type()} ${os.release()} ${os.arch()}
-Toolchain: ${tool("rustc", ["-V"])}; ${tool("cargo", ["-V"])}; Node ${process.version}; ${tool("npm", ["-v"]) === "not found" ? "npm not found" : `npm ${tool("npm", ["-v"])}`}
+Toolchain: ${tool("rustc -V")}; ${tool("cargo -V")}; Node ${process.version}; npm ${npmVersion}
 
 Commands (from the repository root):
   npm ci
-  node scripts/release.mjs${args.length ? " " + args.join(" ") : ""}
+  node scripts/release.mjs${shownArgs.length ? " " + shownArgs.join(" ") : ""}
 which ran:
   ${args.includes("--no-build") ? "(nothing: --no-build, using the binaries already in target/release)" : commands.join("\n  ")}
 and copied the files listed in SHA256SUMS.txt.
