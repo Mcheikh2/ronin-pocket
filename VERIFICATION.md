@@ -338,3 +338,17 @@ is still untested: the COPY step uses a stub.
 
 Fixed or done in this pass, from the review's list in section 9: the accept loop, the KDF ceiling, the
 `Bearer` scheme, fault injection for the atomic write (process kills) and the Rust dependency audit.
+
+### W.6 Release check, scratch and processes
+
+`node tools/studio/scripts/check-releases.mjs` (the studio's read-only check), run after `a7d5524`,
+reports for this project: one zip with LICENSE and THIRD_PARTY_NOTICES.md inside; BUILD.txt names
+`e114358`, an ancestor of HEAD, and the only paths changed since then are records (STATUS.md,
+VERIFICATION.md, ronin.project.json); SHA256SUMS.txt lists 3 files, all OK, none unlisted.
+
+At the end I deleted `.scratch/` (34 MB: logs, the before and after measurement folders, the copies of
+the 0.1.0 programs used for the before measurements, the unpacked zip and a one-off script that rewrote
+the manifest) and `tests/.tmp/` (an empty folder left by `tests/review/vault-cases.mjs`). The cargo-audit
+build (770 MB) and the advisory database (61 MB) had already been deleted after the audit. No process
+started from this project was left running (checked by executable path and command line), and no port
+in 47260-47269 was left listening.
