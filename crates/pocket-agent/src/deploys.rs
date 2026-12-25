@@ -249,10 +249,9 @@ mod tests {
     use super::*;
     use pocket_proto::DeployStatus;
 
-    fn dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("pocket-agent-deploys-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&d);
-        d
+    /// A fresh folder under the repository's `.scratch/test-tmp`, removed with the returned value.
+    fn dir(name: &str) -> pocket_proto::testdir::TestDir {
+        pocket_proto::testdir::TestDir::new(&format!("agent-deploys-{name}"))
     }
 
     fn input(project: &str, version: &str, status: DeployStatus) -> DeployInput {

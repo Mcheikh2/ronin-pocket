@@ -66,7 +66,6 @@ jobs:
           name: test-report
           path: |
             tests/last-run.txt
-            tests/.tmp/ui-e2e-result.json
             tests/.tmp/e2e-failures/
           if-no-files-found: ignore
 

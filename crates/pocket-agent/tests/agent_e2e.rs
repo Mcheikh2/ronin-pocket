@@ -24,11 +24,10 @@ const AGENT: &str = "127.0.0.1:47264";
 const SSH_PORT: u16 = 47265;
 const BIN: &str = env!("CARGO_BIN_EXE_pocket-agent");
 
-fn scratch() -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.scratch/agent-e2e");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+/// A fresh folder under the repository's `.scratch/test-tmp`, removed when the test ends or fails.
+/// Declared before any agent process, so the agent is stopped (dropped) before its folder is removed.
+fn scratch() -> pocket_proto::testdir::TestDir {
+    pocket_proto::testdir::TestDir::new("agent-e2e")
 }
 
 fn write_config(dir: &Path, listen: &str) -> PathBuf {

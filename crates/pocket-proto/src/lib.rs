@@ -4,6 +4,8 @@ pub mod api;
 pub mod fsutil;
 pub mod http;
 pub mod logtext;
+#[cfg(any(test, feature = "test-support"))]
+pub mod testdir;
 pub mod validate;
 
 pub use api::*;

@@ -176,10 +176,10 @@ mod tests {
     use super::*;
     use std::io::Write;
 
-    fn file(name: &str, content: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("pocket-agent-logs-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let p = dir.join(name);
+    /// A log file in a fresh folder under the repository's `.scratch/test-tmp`, removed with the
+    /// returned value.
+    fn file(name: &str, content: &str) -> pocket_proto::testdir::TestFile {
+        let p = pocket_proto::testdir::TestDir::file("agent-logs", name);
         std::fs::write(&p, content).unwrap();
         p
     }

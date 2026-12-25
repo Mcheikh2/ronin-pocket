@@ -318,15 +318,15 @@ pub fn inspect(path: &Path) -> Result<KdfParams, VaultError> {
 mod tests {
     use super::*;
     use crate::store::VaultData;
+    use pocket_proto::testdir::{TestDir, TestFile};
 
     /// Cheap settings so the tests run fast; [`UnlockedVault::open`] refuses them on purpose.
     const TEST_KDF: KdfParams = KdfParams { m_cost_kib: 64, t_cost: 1, p_cost: 1 };
 
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("ronin-pocket-vault-test-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        dir.join("vault.bin")
+    /// `vault.bin` in a fresh folder under the repository's `.scratch/test-tmp`, removed with the
+    /// returned value (also when the test fails).
+    fn scratch(name: &str) -> TestFile {
+        TestDir::file(&format!("vault-{name}"), "vault.bin")
     }
 
     fn sample() -> VaultData {
@@ -516,5 +516,27 @@ mod tests {
         let path = scratch("inspect");
         UnlockedVault::create_with_params(&path, "482915", sample(), TEST_KDF).unwrap();
         assert_eq!(inspect(&path).unwrap(), TEST_KDF);
+    }
+
+    /// The repository's git-ignored folder for test files (this crate is `crates/pocket-core`).
+    fn repository_test_folder() -> PathBuf {
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+        manifest.parent().and_then(Path::parent).unwrap().join(".scratch").join("test-tmp")
+    }
+
+    #[test]
+    fn test_folders_are_in_the_repository_and_removed_even_when_a_test_fails() {
+        // Until wave 3 these tests left 17 folders in the user's temp directory on every run.
+        let mut seen = None;
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let path = scratch("probe");
+            fs::write(&path, b"probe").unwrap();
+            seen = Some(path.parent().unwrap().to_path_buf());
+            panic!("a failing test (deliberate)");
+        }));
+        assert!(outcome.is_err());
+        let dir = seen.unwrap();
+        assert!(dir.starts_with(repository_test_folder()), "{} is outside the repository's .scratch/test-tmp", dir.display());
+        assert!(!dir.exists(), "{} was left behind", dir.display());
     }
 }

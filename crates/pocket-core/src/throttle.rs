@@ -98,14 +98,12 @@ mod tests {
 
     #[test]
     fn damaged_state_file_counts_as_fresh() {
-        let dir = std::env::temp_dir().join(format!("ronin-pocket-throttle-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = pocket_proto::testdir::TestDir::new("throttle");
         let p = dir.join("unlock-state.json");
         std::fs::write(&p, b"{not json").unwrap();
         assert_eq!(Throttle::load(&p), Throttle::default());
         let t = Throttle { failures: 7, last_failure_ms: 42 };
         t.save(&p).unwrap();
         assert_eq!(Throttle::load(&p), t);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

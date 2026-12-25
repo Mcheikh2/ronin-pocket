@@ -92,8 +92,7 @@ mod tests {
 
     #[test]
     fn write_refuses_to_replace_and_load_validates() {
-        let dir = std::env::temp_dir().join(format!("pocket-agent-token-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = pocket_proto::testdir::TestDir::new("agent-token");
         let p = dir.join("token");
         let t = write_new(&p, false).unwrap();
         assert!(write_new(&p, false).is_err());
@@ -102,6 +101,5 @@ mod tests {
         assert!(load(&p).is_err());
         let t2 = write_new(&p, true).unwrap();
         assert_eq!(load(&p).unwrap(), t2);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

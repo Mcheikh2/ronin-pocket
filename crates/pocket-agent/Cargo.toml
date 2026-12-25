@@ -16,6 +16,7 @@ sysinfo = { version = "0.40", default-features = false, features = ["system", "d
 rand = "0.10"
 
 [dev-dependencies]
+pocket-proto = { path = "../pocket-proto", features = ["test-support"] }
 pocket-core = { path = "../pocket-core" }
 pocket-testserver = { path = "../pocket-testserver" }
 russh = { version = "0.67.1", default-features = false, features = ["ring", "flate2"] }

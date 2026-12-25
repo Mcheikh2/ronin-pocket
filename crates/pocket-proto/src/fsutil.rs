@@ -41,13 +41,11 @@ mod tests {
 
     #[test]
     fn replaces_and_leaves_nothing_behind() {
-        let dir = std::env::temp_dir().join(format!("pocket-proto-fsutil-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let dir = crate::testdir::TestDir::new("fsutil");
         let p = dir.join("f.json");
         write_atomic(&p, b"one").unwrap();
         write_atomic(&p, b"two").unwrap();
         assert_eq!(fs::read(&p).unwrap(), b"two");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
-        let _ = fs::remove_dir_all(&dir);
     }
 }

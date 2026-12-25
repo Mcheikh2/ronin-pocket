@@ -74,7 +74,7 @@ async function run1() {
   lab = makeLab("ui-e2e", { fresh: true, profile });
   await lab.startAgent();
   await lab.startSsh();
-  app = await launchApp({ port: CDP_PORT, dataDir: lab.appData, size: "390x844", profile });
+  app = await launchApp({ port: CDP_PORT, dataDir: lab.appData, webviewDataDir: lab.webviewData, size: "390x844", profile });
   const page = app.page;
 
   await step("window is phone sized", async () => {
@@ -291,7 +291,7 @@ async function run1() {
 async function run2() {
   console.log("run 2: 412x915, same vault, layout, accessibility, auto-lock");
   await lab.startSsh();
-  app = await launchApp({ port: CDP_PORT, dataDir: lab.appData, size: "412x915", profile, env: { RONIN_POCKET_AUTO_LOCK_SECONDS: "20" } });
+  app = await launchApp({ port: CDP_PORT, dataDir: lab.appData, webviewDataDir: lab.webviewData, size: "412x915", profile, env: { RONIN_POCKET_AUTO_LOCK_SECONDS: "20" } });
   const page = app.page;
 
   await step("window is 412x915 and the vault is locked", async () => {
@@ -392,7 +392,9 @@ try {
   }
 } finally {
   if (app) await app.close().catch(() => undefined);
-  if (lab) await lab.stopAll().catch(() => undefined);
+  // The lab folder (keys, vault, WebView2 profile) goes also after a failure; screenshots of a failed
+  // step stay in tests/.tmp/e2e-failures.
+  if (lab) await lab.remove().catch((err) => console.log(`could not remove the lab: ${err.message}`));
 }
 const passed = results.filter((r) => r.ok).length;
 console.log(`\nUI e2e: ${passed} passed, ${results.length - passed} failed, ${((Date.now() - t0) / 1000).toFixed(1)} s`);

@@ -19,4 +19,5 @@ rand = "0.10"
 thiserror = "2"
 
 [dev-dependencies]
+pocket-proto = { path = "../pocket-proto", features = ["test-support"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "test-util"] }

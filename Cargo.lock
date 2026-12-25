@@ -2590,6 +2590,7 @@ name = "pocket-testserver"
 version = "0.1.0"
 dependencies = [
  "pocket-core",
+ "pocket-proto",
  "rand",
  "russh",
  "tokio",
@@ -2812,6 +2813,7 @@ version = "0.1.0"
 dependencies = [
  "futures-util",
  "pocket-core",
+ "pocket-proto",
  "serde",
  "serde_json",
  "tauri",

@@ -110,6 +110,8 @@ export function makeLab(name, { fresh = true, profile } = {}) {
   const p = {
     dir,
     appData: path.join(dir, "app-data"),
+    // A WebView2 profile of the lab's own, so removing the lab removes it too.
+    webviewData: path.join(dir, "webview2"),
     sshState: path.join(dir, "ssh-state"),
     agentDir: path.join(dir, "agent"),
   };
@@ -172,6 +174,30 @@ export function makeLab(name, { fresh = true, profile } = {}) {
       await stopProcess(lab.agent);
       lab.ssh = lab.agent = null;
     },
+    /** Stops the lab and deletes its folder (keys, vault, WebView2 profile) unless
+     *  RONIN_POCKET_KEEP_TEST_DIRS=1. Returns true when the folder is gone. */
+    async remove() {
+      await lab.stopAll();
+      return removeTestFolder(dir);
+    },
   };
   return lab;
+}
+
+/**
+ * Deletes a test folder inside the repository, retrying while Windows still holds a file in it (a
+ * WebView2 process that is exiting). Keeps it when RONIN_POCKET_KEEP_TEST_DIRS=1, for debugging.
+ */
+export function removeTestFolder(dir) {
+  if (process.env.RONIN_POCKET_KEEP_TEST_DIRS === "1") {
+    console.log(`kept the test folder ${dir}`);
+    return false;
+  }
+  if (!path.resolve(dir).startsWith(path.join(ROOT, "tests", ".tmp") + path.sep)) throw new Error(`refusing to delete ${dir}: not under tests/.tmp`);
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  } catch (err) {
+    console.log(`could not remove the test folder ${dir}: ${err.message}`);
+  }
+  return !fs.existsSync(dir);
 }

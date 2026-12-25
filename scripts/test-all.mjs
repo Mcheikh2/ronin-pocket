@@ -8,6 +8,10 @@
 // 4. node tests/e2e/ui-e2e.mjs     (the built app at two phone sizes; needs the app, pocket-agent
 //                                   and pocket-testserver built for the chosen profile)
 // The UI end-to-end test needs Windows (WebView2); on other systems it is reported as not run.
+//
+// Temporary files stay inside the repository: every suite runs with TMP, TEMP and TMPDIR pointing at
+// .scratch/tmp-test-all, the tests' own folders live in .scratch/test-tmp (Rust) and tests/.tmp (UI),
+// and a last check reports and removes whatever is left in those three places.
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -20,11 +24,28 @@ const profile = args.includes("--profile") ? args[args.indexOf("--profile") + 1]
 const skipE2e = args.includes("--skip-e2e");
 const exe = (n) => (process.platform === "win32" ? `${n}.exe` : n);
 
+const TMP_DIR = path.join(ROOT, ".scratch", "tmp-test-all");
+const RUST_TEST_DIR = path.join(ROOT, ".scratch", "test-tmp");
+const UI_TEST_DIR = path.join(ROOT, "tests", ".tmp");
+fs.rmSync(TMP_DIR, { recursive: true, force: true });
+fs.mkdirSync(TMP_DIR, { recursive: true });
+const TMP_ENV = { TMP: TMP_DIR, TEMP: TMP_DIR, TMPDIR: TMP_DIR };
+// What was already there (another script's lab, a kept folder) is not this run's to judge or delete.
+const entries = (dir) => {
+  try {
+    return fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+};
+const RUST_BEFORE = new Set(entries(RUST_TEST_DIR));
+const UI_BEFORE = new Set(entries(UI_TEST_DIR));
+
 function run(label, cmd, cmdArgs, opts = {}) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     console.log(`\n== ${label}: ${cmd} ${cmdArgs.join(" ")}`);
-    const child = spawn(cmd, cmdArgs, { cwd: ROOT, shell: opts.shell ?? false, env: { ...process.env, ...(opts.env ?? {}) }, windowsHide: true });
+    const child = spawn(cmd, cmdArgs, { cwd: ROOT, shell: opts.shell ?? false, env: { ...process.env, ...TMP_ENV, ...(opts.env ?? {}) }, windowsHide: true });
     let out = "";
     const take = (d) => {
       const s = d.toString();
@@ -112,6 +133,7 @@ const suites = [];
     } catch {
       /* the run did not get far enough to write it */
     }
+    fs.rmSync(resultFile, { force: true });
     suites.push({
       name: `UI end-to-end (${profile} build, 390x844 and 412x915)`,
       ran: true,
@@ -122,6 +144,41 @@ const suites = [];
       detail: res.results.map((t) => `  ${t.ok ? "ok  " : "FAIL"} ${t.name}${t.ok ? "" : `: ${t.error}`}`),
     });
   }
+}
+
+// 5. Temporary files. A test folder this run left in .scratch/test-tmp or tests/.tmp fails the check
+// (screenshots of a failed UI step in tests/.tmp/e2e-failures are kept on purpose); what tools left in
+// TMP is listed for information. All of it is then removed, unless RONIN_POCKET_KEEP_TEST_DIRS=1.
+{
+  const list = (dir) => entries(dir).sort();
+  const keep = process.env.RONIN_POCKET_KEEP_TEST_DIRS === "1";
+  const rustLeft = list(RUST_TEST_DIR).filter((n) => !RUST_BEFORE.has(n));
+  const uiLeft = list(UI_TEST_DIR).filter((n) => !UI_BEFORE.has(n) && n !== "e2e-failures");
+  const toolsLeft = list(TMP_DIR);
+  const show = (names) => (names.length ? `: ${names.slice(0, 8).join(", ")}${names.length > 8 ? ", ..." : ""}` : "");
+  const detail = [
+    `  TMP, TEMP and TMPDIR of every suite: ${path.relative(ROOT, TMP_DIR)}`,
+    `  test folders left in ${path.relative(ROOT, RUST_TEST_DIR)}: ${rustLeft.length}${show(rustLeft)}`,
+    `  test folders left in ${path.relative(ROOT, UI_TEST_DIR)}: ${uiLeft.length}${show(uiLeft)}`,
+    `  left in TMP by the tools (information): ${toolsLeft.length}${show(toolsLeft)}`,
+  ];
+  if (keep) {
+    detail.push("  kept (RONIN_POCKET_KEEP_TEST_DIRS=1)");
+  } else {
+    const rm = (p) => fs.rmSync(p, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    for (const n of rustLeft) rm(path.join(RUST_TEST_DIR, n));
+    for (const n of uiLeft) rm(path.join(UI_TEST_DIR, n));
+    rm(TMP_DIR);
+    for (const dir of [RUST_TEST_DIR, path.dirname(RUST_TEST_DIR), UI_TEST_DIR]) {
+      try {
+        fs.rmdirSync(dir); // only when empty
+      } catch {
+        /* not empty or not there */
+      }
+    }
+    detail.push("  all removed");
+  }
+  suites.push({ name: "Temporary files (none left behind by the tests)", check: true, ran: true, ok: keep || (rustLeft.length === 0 && uiLeft.length === 0), passed: 0, failed: 0, secs: "0", detail });
 }
 
 const git = (a) => {

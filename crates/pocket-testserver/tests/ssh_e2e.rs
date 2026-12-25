@@ -2,7 +2,6 @@
 //! 127.0.0.1:47263 (and 47269, where nothing listens). One test function so the steps share the
 //! fixed ports in order.
 
-use std::path::PathBuf;
 use std::time::Duration;
 
 use pocket_core::hostkey::{self, HostPin};
@@ -18,11 +17,9 @@ const PORT: u16 = 47263;
 const DEAD_PORT: u16 = 47269;
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-fn scratch() -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.scratch/ssh-e2e");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+/// A fresh folder under the repository's `.scratch/test-tmp`, removed when the test ends or fails.
+fn scratch() -> pocket_proto::testdir::TestDir {
+    pocket_proto::testdir::TestDir::new("ssh-e2e")
 }
 
 fn config(dir: &std::path::Path, host_key: PrivateKey) -> TestServerConfig {
@@ -171,7 +168,6 @@ async fn ssh_end_to_end_against_the_test_server() {
         Err(e) => assert!(e.is_network(), "expected a network error, got {e}"),
         Ok(_) => panic!("connected to a closed port"),
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 fn presented_a_fingerprint(pins: &[HostPin]) -> String {

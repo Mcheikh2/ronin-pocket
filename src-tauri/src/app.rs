@@ -962,11 +962,10 @@ mod tests {
         assert_eq!(d, Some(PathBuf::from("C:/default")));
     }
 
-    fn scratch(name: &str) -> PathBuf {
-        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join(".scratch").join("app-tests").join(name);
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+    /// A fresh folder under the repository's `.scratch/test-tmp`, removed when the test ends or fails.
+    /// Declare it before the `App`, so the app (and its open files) goes first.
+    fn scratch(name: &str) -> pocket_proto::testdir::TestDir {
+        pocket_proto::testdir::TestDir::new(&format!("app-{name}"))
     }
 
     fn rt() -> tokio::runtime::Runtime {
@@ -976,7 +975,7 @@ mod tests {
     #[test]
     fn create_lock_unlock_and_throttle() {
         let dir = scratch("unlock");
-        let app = App::new(dir.clone(), None);
+        let app = App::new(dir.to_path_buf(), None);
         assert_eq!(app.status().vault, "missing");
         rt().block_on(async {
             assert_eq!(app.create("12345").await.unwrap_err().code, "weak_pin");
@@ -996,7 +995,7 @@ mod tests {
             assert!(e.wait_ms.unwrap() > 20_000);
         });
         // A restarted app still waits: the throttle lives on disk.
-        let again = App::new(dir.clone(), None);
+        let again = App::new(dir.to_path_buf(), None);
         assert!(again.status().wait_ms > 0);
         // Once the wait is over the right PIN works and resets the count.
         let mut t = Throttle::load(&dir.join(THROTTLE_FILE));
@@ -1012,7 +1011,7 @@ mod tests {
     #[test]
     fn change_pin_counts_wrong_old_pins() {
         let dir = scratch("change-pin");
-        let app = App::new(dir.clone(), None);
+        let app = App::new(dir.to_path_buf(), None);
         rt().block_on(async {
             app.create("112233").await.unwrap();
             for i in 0..5 {
@@ -1037,7 +1036,7 @@ mod tests {
     #[test]
     fn a_failed_edit_leaves_the_vault_unchanged() {
         let dir = scratch("rollback");
-        let app = App::new(dir, None);
+        let app = App::new(dir.to_path_buf(), None);
         rt().block_on(async { app.create("135790").await.unwrap() });
         let key = app.generate_key("laptop").unwrap();
         let input = ServerInput {
@@ -1066,7 +1065,7 @@ mod tests {
     #[test]
     fn auto_lock_drops_the_vault() {
         let dir = scratch("autolock");
-        let app = App::new(dir, Some(1000));
+        let app = App::new(dir.to_path_buf(), Some(1000));
         rt().block_on(async { app.create("864200").await.unwrap() });
         assert!(!app.auto_lock_check());
         app.last_activity.store(now_ms() - 5_000, Ordering::Relaxed);
@@ -1077,7 +1076,7 @@ mod tests {
     #[test]
     fn deploy_feed_tracks_unread_and_journal_resets() {
         let dir = scratch("feed");
-        let app = App::new(dir, None);
+        let app = App::new(dir.to_path_buf(), None);
         rt().block_on(async { app.create("975310").await.unwrap() });
         let key = app.generate_key("k").unwrap();
         let input = ServerInput {
