@@ -1,19 +1,19 @@
 Ronin Pocket - last full test run
-Date: 2026-12-25T18:49:40.414Z
-Commit: 5da2e03b1b88cec54c8b4a70fea3b9f612989828
+Date: 2026-12-25T23:30:15.091Z
+Commit: ef8199fa4d05af5ea1f6b8eac26ff0fc3007c4e6
 Machine: Windows_NT 10.0.26300, AMD Ryzen 9 7900X 12-Core Processor, 24 logical CPUs, Node v24.21.0
 Command: node scripts/test-all.mjs
 
-PASS  Rust (cargo test --workspace): 112 passed, 0 failed (22.1 s)
-  src\main.rs (pocket_agent): 27 passed, 0 failed, 0 ignored
+PASS  Rust (cargo test --workspace): 120 passed, 0 failed (29.5 s)
+  src\main.rs (pocket_agent): 29 passed, 0 failed, 0 ignored
   tests\agent_e2e.rs (agent_e2e): 1 passed, 0 failed, 0 ignored
-  src\lib.rs (pocket_core): 57 passed, 0 failed, 0 ignored
-  src\lib.rs (pocket_proto): 15 passed, 0 failed, 0 ignored
+  src\lib.rs (pocket_core): 59 passed, 0 failed, 0 ignored
+  src\lib.rs (pocket_proto): 19 passed, 0 failed, 1 ignored
   src\lib.rs (pocket_testserver): 3 passed, 0 failed, 0 ignored
   tests\ssh_e2e.rs (ssh_e2e): 1 passed, 0 failed, 0 ignored
   src\lib.rs (ronin_pocket_lib): 8 passed, 0 failed, 0 ignored
 
-PASS  Frontend unit (node --test): 15 passed, 0 failed (0.1 s)
+PASS  Frontend unit (node --test): 15 passed, 0 failed (0.3 s)
   ✔ a healthy server is dark except the verified link
   ✔ thresholds light amber then red
   ✔ a failed service and a failed deploy are warnings
@@ -30,13 +30,14 @@ PASS  Frontend unit (node --test): 15 passed, 0 failed (0.1 s)
   ✔ a long pull from the top arms and refreshes on release
   ✔ a short pull, a sideways drag or a drag lower in the list does nothing
 
-PASS  Frontend types (tsc --noEmit) (0.1 s)
+PASS  Frontend types (tsc --noEmit) (0.3 s)
   no type errors
 
-PASS  UI end-to-end (release build, 390x844 and 412x915): 24 passed, 0 failed (42.6 s)
+PASS  UI end-to-end (release build, 390x844 and 412x915): 26 passed, 0 failed (47.2 s)
   ok   window is phone sized
   ok   vault: a short PIN is refused, then a PIN is set twice
   ok   vault: make an ed25519 key; only the public half is shown
+  ok   COPY hands over the public key, and shows the key when copying is refused
   ok   first contact stops at the host key; fingerprint equals the test server's
   ok   trust pins the key and logs in; agent enrolment over SSH
   ok   agentless server: test-server health, failed unit, label shown
@@ -55,9 +56,17 @@ PASS  UI end-to-end (release build, 390x844 and 412x915): 24 passed, 0 failed (4
   ok   unlock with the passphrase field
   ok   touch targets, overflow and axe audit on every screen
   ok   day theme keeps working contrast
+  ok   AUTO theme follows the system's light or dark setting, also when it changes
   ok   keyboard: tab order reaches the navigation and Enter activates
   ok   auto-lock after inactivity drops back to the lock screen
   ok   no errors in the page console
 
-Total: 151 passed, 0 failed
+PASS  Temporary files (none left behind by the tests) (0 s)
+  TMP, TEMP and TMPDIR of every suite: .scratch\tmp-test-all
+  test folders left in .scratch\test-tmp: 0
+  test folders left in tests\.tmp: 0
+  left in TMP by the tools (information): 0
+  all removed
+
+Total: 161 passed, 0 failed
 Result: GREEN
