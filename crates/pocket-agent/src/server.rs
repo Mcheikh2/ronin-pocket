@@ -1,5 +1,8 @@
 //! The status API: one request per connection, every route behind the bearer token.
 
+use std::future::Future;
+use std::io;
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -234,13 +237,60 @@ async fn connection(state: Arc<State>, mut stream: TcpStream) {
     let _ = stream.shutdown().await;
 }
 
+/// Where the accept loop takes connections from: the TCP listener, or a stand-in in tests.
+pub(crate) trait Accept {
+    fn accept(&self) -> impl Future<Output = io::Result<(TcpStream, SocketAddr)>> + Send;
+}
+
+impl Accept for TcpListener {
+    fn accept(&self) -> impl Future<Output = io::Result<(TcpStream, SocketAddr)>> + Send {
+        TcpListener::accept(self)
+    }
+}
+
+/// How long to wait after a failed accept. An error that concerns only the one connection (it was
+/// reset or aborted before it was taken) is retried at once. Anything else, such as running out of
+/// file handles, fails again at once, so retrying without a pause would keep a core busy: the loop
+/// waits 50 ms, doubling with every failure in a row up to 1 s.
+fn accept_pause(e: &io::Error, failures_in_a_row: u32) -> Duration {
+    use io::ErrorKind::{ConnectionAborted, ConnectionRefused, ConnectionReset, Interrupted};
+    if matches!(e.kind(), ConnectionAborted | ConnectionReset | ConnectionRefused | Interrupted) {
+        return Duration::ZERO;
+    }
+    Duration::from_millis(50u64 << failures_in_a_row.min(5)).min(Duration::from_secs(1))
+}
+
 /// Accepts connections until `shutdown` turns true. Connections over the limit are closed at once.
-pub async fn serve(state: Arc<State>, listener: TcpListener, mut shutdown: watch::Receiver<bool>) {
+pub async fn serve(state: Arc<State>, listener: TcpListener, shutdown: watch::Receiver<bool>) {
+    serve_from(state, &listener, shutdown).await
+}
+
+pub(crate) async fn serve_from<A: Accept>(state: Arc<State>, listener: &A, mut shutdown: watch::Receiver<bool>) {
     let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+    let mut failures_in_a_row = 0u32;
     loop {
         tokio::select! {
             accepted = listener.accept() => {
-                let Ok((stream, peer)) = accepted else { continue };
+                let (stream, peer) = match accepted {
+                    Ok(connection) => {
+                        failures_in_a_row = 0;
+                        connection
+                    }
+                    Err(e) => {
+                        let pause = accept_pause(&e, failures_in_a_row);
+                        if pause.is_zero() {
+                            continue;
+                        }
+                        if failures_in_a_row == 0 {
+                            eprintln!("pocket-agent: cannot accept connections ({e}); retrying with pauses of up to 1 s");
+                        }
+                        failures_in_a_row = failures_in_a_row.saturating_add(1);
+                        tokio::select! {
+                            _ = tokio::time::sleep(pause) => continue,
+                            _ = shutdown.changed() => return,
+                        }
+                    }
+                };
                 if !peer.ip().is_loopback() {
                     continue;
                 }
@@ -253,5 +303,61 @@ pub async fn serve(state: Arc<State>, listener: TcpListener, mut shutdown: watch
             }
             _ = shutdown.changed() => return,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Fails every accept, as a listener does when the process has run out of file handles.
+    struct FailingListener {
+        calls: AtomicUsize,
+    }
+
+    impl Accept for FailingListener {
+        fn accept(&self) -> impl Future<Output = io::Result<(TcpStream, SocketAddr)>> + Send {
+            self.calls.fetch_add(1, Ordering::Relaxed);
+            async {
+                // A real listener hands control back to the scheduler now and then; so does this one,
+                // so the test's own timer can run even while the loop retries.
+                tokio::task::yield_now().await;
+                Err(io::Error::other("too many open files (test)"))
+            }
+        }
+    }
+
+    fn test_state(dir: &std::path::Path) -> Arc<State> {
+        let config = Config::parse("", &dir.join("agent.toml")).unwrap();
+        let journal = Journal::open(&dir.join("data")).unwrap();
+        Arc::new(State::new(config, "a".repeat(64), journal).unwrap())
+    }
+
+    #[tokio::test]
+    async fn a_failing_accept_is_retried_after_a_pause_not_in_a_tight_loop() {
+        let dir = pocket_proto::testdir::TestDir::new("agent-accept");
+        let state = test_state(&dir);
+        let listener = Arc::new(FailingListener { calls: AtomicUsize::new(0) });
+        let (stop, stopped) = watch::channel(false);
+        let task = tokio::spawn({
+            let listener = listener.clone();
+            async move { serve_from(state, &*listener, stopped).await }
+        });
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        stop.send(true).unwrap();
+        tokio::time::timeout(Duration::from_secs(5), task).await.expect("the loop stops on shutdown, also while it waits").unwrap();
+        let calls = listener.calls.load(Ordering::Relaxed);
+        eprintln!("accept attempts in 300 ms: {calls}");
+        assert!(calls <= 5, "the accept loop tried {calls} times in 300 ms");
+    }
+
+    #[test]
+    fn pauses_grow_to_a_second_and_connection_errors_retry_at_once() {
+        let other = io::Error::other("out of handles");
+        let pauses: Vec<u128> = (0..8).map(|n| accept_pause(&other, n).as_millis()).collect();
+        assert_eq!(pauses, [50, 100, 200, 400, 800, 1000, 1000, 1000]);
+        let reset = io::Error::from(io::ErrorKind::ConnectionReset);
+        assert_eq!(accept_pause(&reset, 7), Duration::ZERO);
     }
 }
