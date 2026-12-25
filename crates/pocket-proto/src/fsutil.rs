@@ -60,8 +60,7 @@ mod tests {
         let Some(path) = std::env::var_os(CRASH_TEST_FILE).map(std::path::PathBuf::from) else { return };
         let started = path.with_extension("started");
         let mut announced = false;
-        for i in 0u64.. {
-            let byte = if i % 2 == 0 { b'a' } else { b'b' };
+        for byte in b"ab".iter().copied().cycle() {
             if write_atomic(&path, &vec![byte; CRASH_TEST_SIZE]).is_ok() && !announced {
                 fs::write(&started, b"").unwrap();
                 announced = true;
