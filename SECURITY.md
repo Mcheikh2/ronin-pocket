@@ -75,14 +75,22 @@ Test names are Rust tests (`cargo test --workspace`) unless marked UI e2e (`test
 ### 4. Text from servers (server to app)
 
 * Parsers bound every length and count and degrade instead of failing on partial output; non-Linux
-  output is an error, not garbage numbers. `agentless::partial_output_degrades_instead_of_failing`,
-  `non_linux_output_is_an_error`, `small_parsers_reject_garbage`,
-  `meminfo_without_memavailable_uses_the_old_estimate`.
+  output is an error, not garbage numbers; numbers near 2^64 saturate instead of overflowing.
+  `agentless::partial_output_degrades_instead_of_failing`, `non_linux_output_is_an_error`,
+  `small_parsers_reject_garbage`, `meminfo_without_memavailable_uses_the_old_estimate`,
+  `huge_numbers_saturate_instead_of_overflowing`.
 * Control and bidirectional characters (ANSI escapes, U+202E and the like) are shown as `\u{...}`,
   never passed through. `validate::make_visible_shows_hidden_characters`,
-  `agentless::hostile_text_is_made_visible_and_clipped`, `agent_client::request_shows_server_errors_safely`;
+  `agentless::hostile_text_is_made_visible_and_clipped`, `hostile_mount_names_are_made_visible`,
+  `agent_client::request_shows_server_errors_safely`;
   UI e2e "logs over the agent: ... hostile text stays text" (an ANSI colour code, U+202E and
   `<img src=x onerror=...>` in a log line arrive as visible text, and no element is created).
+* The same holds for everything else an agent sends, because a modified agent on a compromised server
+  is not bound by the agent's own input rules: every text of a snapshot (host name, OS, disks,
+  services, projects, the agent's label) and of deploy events is made visible and clipped, log names
+  that are not plain names are dropped, and decoding errors (which quote the bad value) are made
+  visible. `agent_client::hostile_agent_text_is_made_visible_and_clipped`. (Added in the review of
+  2026-12-25: before it, only log lines and error bodies from the agent were cleaned.)
 * Agent responses are limited to 4 MiB and strict HTTP framing (no chunked encoding, one
   Content-Length); a silent agent times out. `http::refuses_chunked_and_duplicate_lengths`,
   `refuses_oversized_messages`, `reports_truncated_messages`, `response_needs_a_length_and_a_valid_status`,
@@ -134,7 +142,8 @@ Test names are Rust tests (`cargo test --workspace`) unless marked UI e2e (`test
 * Unlock throttle: five tries, then waits of 30 s doubling to 15 min, kept on disk and resistant to a
   clock moved backwards. `throttle::five_free_attempts_then_doubling_delays_capped`,
   `wait_counts_down_and_resists_clock_rewind`; app `create_lock_unlock_and_throttle`; UI e2e "a wrong
-  PIN is counted".
+  PIN is counted". A wrong old PIN in CHANGE PIN counts against the same throttle, so that form is no
+  faster way to try PINs. app `change_pin_counts_wrong_old_pins`.
 * Locking drops the decrypted vault and the key, closes every SSH session and stops every log tail;
   auto-lock follows user input only (background refreshes do not keep the app open).
   app `auto_lock_drops_the_vault`, `auto_lock_decision`; UI e2e "lock: secrets dropped" and
@@ -164,8 +173,10 @@ Test names are Rust tests (`cargo test --workspace`) unless marked UI e2e (`test
   environment variables for your account can open the webview to debugging
   (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, which is how the tests drive the app); treat that as a
   compromised account.
-* **Memory after locking.** Rust secrets are zeroized when dropped; strings the interface displayed stay
-  in the webview's memory until garbage collection.
+* **Memory after locking.** The vault key, the decrypted vault bytes, private keys and agent tokens are
+  zeroized when dropped. Short-lived copies are not guaranteed to be wiped (a token as it arrives over
+  SSH or is pasted), non-secret data such as server names is not wiped, and strings the interface
+  displayed or the PIN typed into the webview stay in the webview's memory until garbage collection.
 * **Supply chain.** Dependencies come from crates.io and npm, pinned by `Cargo.lock` and
   `package-lock.json`. No dependency audit (`cargo audit`, `npm audit`) has been run for this version.
 * **Unsigned binaries.** The Windows executables are not code-signed; check them against
