@@ -7,7 +7,7 @@ import { LIMITS, lamps, levelFor } from "../lib/annunciator.ts";
 import type { Lamp, Level } from "../lib/annunciator.ts";
 import { ApiError, api } from "../lib/api.ts";
 import { h, icon, svg } from "../lib/dom.ts";
-import { address, ago, bytes, clock, duration, fingerprintGroups, parseLogLines, pct, percent, shortCommit, words } from "../lib/format.ts";
+import { address, ago, bytes, bytesOf, clock, duration, fingerprintGroups, parseLogLines, pct, percent, shortCommit, words } from "../lib/format.ts";
 import { THRESHOLD, initialPull, pullDone, pullEnd, pullMove, pullStart } from "../lib/pull.ts";
 import type { PullState } from "../lib/pull.ts";
 import type { DeployStatus, ProjectState, Sample, ServerCard, ServerInput, ServiceState } from "../lib/types.ts";
@@ -293,7 +293,7 @@ function renderDetail(ctx: Ctx, c: ServerCard): HTMLElement {
       "dl",
       { class: "kv", style: undefined },
       h("dt", {}, "ADDRESS"),
-      h("dd", { class: "mono" }, `${c.user}@${address(c.host, c.port)}`),
+      h("dd", {}, `${c.user}@${address(c.host, c.port)}`),
       h("dt", {}, "HOST KEY"),
       h("dd", { class: "mono", "data-test": "pinned-fp" }, c.pin ? `${c.pin.fingerprint}` : "not pinned yet"),
       h("dt", {}, "KEY"),
@@ -333,7 +333,7 @@ function renderDetail(ctx: Ctx, c: ServerCard): HTMLElement {
         "div",
         { class: "readouts", "data-test": "readouts" },
         readout("CPU", pct(cpu), `${health.cpu.cores} cores`, levelFor(cpu, LIMITS.cpu), "cpu"),
-        readout("MEMORY", pct(mem), `${bytes(health.memory.used_bytes)} / ${bytes(health.memory.total_bytes)}`, levelFor(mem, LIMITS.mem), "mem"),
+        readout("MEMORY", pct(mem), bytesOf(health.memory.used_bytes, health.memory.total_bytes), levelFor(mem, LIMITS.mem), "mem"),
         readout("LOAD", health.cpu.load ? health.cpu.load[0].toFixed(2) : "--", health.cpu.load ? `5m ${health.cpu.load[1].toFixed(2)}  15m ${health.cpu.load[2].toFixed(2)}` : "not reported", "normal"),
         readout("UPTIME", duration(health.uptime_s), health.hostname, "normal"),
       ),
@@ -510,7 +510,7 @@ function renderHostKey(ctx: Ctx, c: ServerCard): HTMLElement {
       "p",
       {},
       `First connection to ${c.name} at `,
-      h("span", { class: "mono" }, address(c.host, c.port)),
+      h("strong", {}, address(c.host, c.port)),
       ". The connection stopped at the host key: nothing has been sent to the server yet.",
     ),
     h("dl", { class: "kv" }, h("dt", {}, "TYPE"), h("dd", { class: "mono" }, presented.algorithm)),
@@ -562,7 +562,7 @@ function renderMismatch(ctx: Ctx, c: ServerCard): HTMLElement {
       "p",
       {},
       `${c.name} (`,
-      h("span", { class: "mono" }, address(c.host, c.port)),
+      h("strong", {}, address(c.host, c.port)),
       `) presented a different host key from the one pinned on ${pinnedOn.toISOString().slice(0, 10)}. Ronin Pocket stopped before logging in.`,
     ),
     h("p", { class: "note" }, "This is expected after a reinstall or a planned key rotation. It is also what an interception of the connection looks like. Check with whoever runs the server before going further."),

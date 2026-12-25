@@ -111,6 +111,8 @@ async function boot(): Promise<void> {
   applyTheme(store.status.settings?.theme);
   if (store.status.vault === "unlocked") await reload();
   render(true);
+  // Read by scripts/measure.mjs: time from the start of navigation to the first screen.
+  performance.mark("ronin:first-screen");
 }
 
 /** Reads everything again after an unlock or an edit. */

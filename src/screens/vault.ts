@@ -19,9 +19,9 @@ function stepper(label: string, values: number[], current: number, unit: string,
     h(
       "div",
       { class: "stepper" },
-      h("button", { class: "btn", "aria-label": `Less ${label.toLowerCase()}`, disabled: i === 0, "data-test": `${test}-down`, on: { click: () => onChange(values[i - 1]) } }, "-"),
+      h("button", { class: "btn step", "aria-label": `Less ${label.toLowerCase()}`, disabled: i === 0, "data-test": `${test}-down`, on: { click: () => onChange(values[i - 1]) } }, "\u2212"),
       out,
-      h("button", { class: "btn", "aria-label": `More ${label.toLowerCase()}`, disabled: i === values.length - 1, "data-test": `${test}-up`, on: { click: () => onChange(values[i + 1]) } }, "+"),
+      h("button", { class: "btn step", "aria-label": `More ${label.toLowerCase()}`, disabled: i === values.length - 1, "data-test": `${test}-up`, on: { click: () => onChange(values[i + 1]) } }, "+"),
     ),
   );
 }
@@ -230,7 +230,7 @@ export function renderVault(ctx: Ctx): HTMLElement {
                 h(
                   "div",
                   { class: "main" },
-                  h("div", { class: "title mono" }, address(p.host, p.port)),
+                  h("div", { class: "title" }, address(p.host, p.port)),
                   h("div", { class: "meta" }, p.fingerprint),
                   h("div", { class: "meta" }, `${p.algorithm} - pinned ${new Date(p.pinned_at).toISOString().slice(0, 10)}`),
                 ),

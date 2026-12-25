@@ -453,7 +453,13 @@ impl App {
             settings: data.settings.clone(),
             pins: data.pins.clone(),
             feed_unread: unread,
-            kdf: format!("Argon2id, {} MiB, {} passes, {} lane(s)", p.m_cost_kib / 1024, p.t_cost, p.p_cost),
+            kdf: format!(
+                "Argon2id, {} MiB, {} passes, {} {}",
+                p.m_cost_kib / 1024,
+                p.t_cost,
+                p.p_cost,
+                if p.p_cost == 1 { "lane" } else { "lanes" }
+            ),
         })
     }
 

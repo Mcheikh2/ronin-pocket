@@ -43,6 +43,8 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 
 html,
@@ -102,11 +104,29 @@ textarea {
 
 #app.shell {
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  /* Named areas: when the banner is empty (display: none) the other parts keep their rows. */
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "top" "banner" "main" "tabs";
   height: 100vh;
   height: 100dvh;
   max-width: 720px;
   margin: 0 auto;
+}
+
+#app.shell > .topbar {
+  grid-area: top;
+}
+
+#app.shell > #banner {
+  grid-area: banner;
+}
+
+#app.shell > main {
+  grid-area: main;
+}
+
+#app.shell > #tabs {
+  grid-area: tabs;
 }
 
 .topbar {
@@ -181,6 +201,8 @@ textarea {
 }
 
 main {
+  /* Positioned, so screen-reader-only text inside it scrolls with it instead of stretching the page. */
+  position: relative;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   padding: 12px 12px 24px;
@@ -509,7 +531,8 @@ code,
 }
 
 .tile-addr {
-  font-family: var(--mono);
+  font-family: var(--ui);
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
   color: var(--dim);
 }
@@ -659,7 +682,9 @@ code,
 
 .legend {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  white-space: nowrap;
   margin: 6px 0 12px;
   font-size: 12px;
   color: var(--dim);
@@ -839,8 +864,15 @@ code,
   height: 100%;
 }
 
-.logpane {
+.logs-screen > * {
+  flex: none;
+}
+
+.logs-screen > .logpane {
   flex: 1 1 auto;
+}
+
+.logpane {
   min-height: 200px;
   overflow-y: auto;
   border: 2px solid var(--line);
@@ -898,7 +930,7 @@ code,
 .event {
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: 96px minmax(0, 1fr);
   gap: 4px 10px;
   padding: 10px 0 10px 10px;
   border-bottom: 1px solid var(--line);
@@ -907,6 +939,11 @@ code,
 
 .event.unread {
   border-left-color: var(--fg);
+}
+
+.event > .cap {
+  align-self: start;
+  min-width: 0;
 }
 
 .event .what {
@@ -992,6 +1029,12 @@ label.field textarea {
   gap: 8px;
 }
 
+.stepper .step {
+  min-width: 56px;
+  font-size: 24px;
+  line-height: 1;
+}
+
 .stepper output {
   flex: 1;
   text-align: center;
@@ -1022,6 +1065,7 @@ label.field textarea {
 .unlock {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 14px;
   max-width: 420px;
   margin: 0 auto;

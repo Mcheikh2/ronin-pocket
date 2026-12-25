@@ -123,3 +123,16 @@ export async function overflowX(page) {
     return out.slice(0, 10);
   });
 }
+
+/** How far the page itself scrolls down (0 when only the main area scrolls, as it should). */
+export async function overflowY(page) {
+  return page.evaluate(() => Math.max(0, document.documentElement.scrollHeight - innerHeight));
+}
+
+/** Where the shell ends: the tab bar must sit on the bottom edge of the window. */
+export async function shellFit(page) {
+  return page.evaluate(() => {
+    const tabs = document.querySelector("#tabs")?.getBoundingClientRect();
+    return { h: innerHeight, app: Math.round(document.querySelector("#app").getBoundingClientRect().bottom), tabs: tabs ? Math.round(tabs.bottom) : null, doc: document.documentElement.scrollHeight };
+  });
+}

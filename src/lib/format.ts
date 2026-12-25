@@ -14,6 +14,15 @@ export function bytes(n: number): string {
   return `${v.toFixed(digits)} ${UNITS[i]}`;
 }
 
+/** "41.7 / 63.2 GiB": one unit when both sides share it, else "512 MiB / 2.00 GiB". */
+export function bytesOf(used: number, total: number): string {
+  const a = bytes(used);
+  const b = bytes(total);
+  const ua = a.split(" ")[1];
+  const ub = b.split(" ")[1];
+  return ua && ua === ub ? `${a.split(" ")[0]} / ${b}` : `${a} / ${b}`;
+}
+
 export function percent(used: number, total: number): number | null {
   if (!Number.isFinite(used) || !Number.isFinite(total) || total <= 0) return null;
   return Math.min(100, Math.max(0, (used / total) * 100));

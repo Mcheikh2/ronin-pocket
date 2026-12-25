@@ -62,6 +62,10 @@ async function screenChecks(page, label) {
   check(small.length === 0, `${label}: controls under 44 px: ${JSON.stringify(small)}`);
   const over = await f.overflowX(page);
   check(over.length === 0, `${label}: content wider than the screen: ${over.join(", ")}`);
+  const down = await f.overflowY(page);
+  check(down === 0, `${label}: the page itself scrolls ${down} px (only the main area should)`);
+  const fit = await f.shellFit(page);
+  check(fit.tabs === null || fit.tabs === fit.h, `${label}: the tab bar ends at ${fit.tabs}, the window at ${fit.h}`);
   await auditA11y(page, label);
 }
 
@@ -157,6 +161,15 @@ async function run1() {
     check(await page.isVisible('[data-test="master-warning"].lit'), "master warning not lit");
     await page.click('[data-test="master-warning"]');
     check(!(await page.isVisible('[data-test="master-warning"].lit')), "master warning still lit after acknowledging");
+  });
+
+  await step("390x844: no page scroll, touch targets and axe on the list and a server detail", async () => {
+    await screenChecks(page, "servers list at 390x844");
+    await f.openServer(page, "pocket-demo");
+    await page.waitForSelector('[data-test="readouts"]');
+    await screenChecks(page, "server detail at 390x844");
+    await f.tab(page, "servers");
+    await page.waitForSelector('[data-test="server-list"]');
   });
 
   await step("pull to refresh refreshes every server", async () => {

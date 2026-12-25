@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { address, ago, bytes, duration, fingerprintGroups, parseLogLines, pct, percent, shortCommit, words } from "../../src/lib/format.ts";
+import { address, ago, bytes, bytesOf, duration, fingerprintGroups, parseLogLines, pct, percent, shortCommit, words } from "../../src/lib/format.ts";
 
 test("bytes uses binary units with sensible digits", () => {
   assert.equal(bytes(0), "0 B");
@@ -10,6 +10,12 @@ test("bytes uses binary units with sensible digits", () => {
   assert.equal(bytes(512 * 1024 ** 3), "512 GiB");
   assert.equal(bytes(-1), "-");
   assert.equal(bytes(Number.NaN), "-");
+});
+
+test("bytesOf names the unit once when both sides share it", () => {
+  assert.equal(bytesOf(41.7 * 1024 ** 3, 63.2 * 1024 ** 3), "41.7 / 63.2 GiB");
+  assert.equal(bytesOf(512 * 1024 ** 2, 2 * 1024 ** 3), "512 MiB / 2.00 GiB");
+  assert.equal(bytesOf(-1, 1024), "- / 1.00 KiB");
 });
 
 test("percent clamps and refuses an empty total", () => {
