@@ -5,7 +5,8 @@
 use std::time::Duration;
 
 use pocket_proto::http::{self, HttpError, Limits};
-use pocket_proto::{API_VERSION, DeployInput, DeployList, LogChunk, LogSourceInfo, Snapshot};
+use pocket_proto::validate::{self, MAX_MESSAGE_LEN, MAX_NAME_LEN};
+use pocket_proto::{API_VERSION, DeployEvent, DeployInput, DeployList, LogChunk, LogSourceInfo, Snapshot};
 use serde::de::DeserializeOwned;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
@@ -64,7 +65,95 @@ where
 }
 
 pub fn decode<T: DeserializeOwned>(response: &http::Response) -> Result<T, AgentError> {
-    serde_json::from_slice(&response.body).map_err(|e| AgentError::BadResponse(e.to_string()))
+    // serde_json quotes the offending value in its message, so the message is agent text too.
+    serde_json::from_slice(&response.body).map_err(|e| AgentError::BadResponse(visible(&e.to_string(), 200)))
+}
+
+/// Agent text as the interface may show it: control and bidirectional characters made visible
+/// (`\u{...}`), at most `max` characters.
+fn visible(value: &str, max: usize) -> String {
+    validate::make_visible(value).chars().take(max).collect()
+}
+
+fn clean(value: &mut String, max: usize) {
+    if value.chars().count() > max || value.chars().any(validate::is_forbidden_char) {
+        *value = visible(value, max);
+    }
+}
+
+fn clean_opt(value: &mut Option<String>, max: usize) {
+    if let Some(v) = value {
+        clean(v, max);
+    }
+}
+
+/// Makes the text of a deploy event safe to show. The agent refuses such text when it records an
+/// event, but a modified agent on a compromised server can send anything.
+pub fn clean_deploy(event: &mut DeployEvent) {
+    clean(&mut event.project, MAX_NAME_LEN);
+    clean(&mut event.environment, MAX_NAME_LEN);
+    clean(&mut event.version, MAX_NAME_LEN);
+    clean_opt(&mut event.commit, MAX_NAME_LEN);
+    clean(&mut event.message, MAX_MESSAGE_LEN);
+    clean_opt(&mut event.actor, MAX_NAME_LEN);
+}
+
+/// Makes every text of a snapshot safe to show, as the agentless parsers do for command output.
+pub fn clean_snapshot(snapshot: &mut Snapshot) {
+    let agent = &mut snapshot.agent;
+    clean(&mut agent.agent_version, MAX_NAME_LEN);
+    clean(&mut agent.hostname, 120);
+    clean_opt(&mut agent.label, 120);
+    let health = &mut snapshot.health;
+    clean(&mut health.hostname, 120);
+    clean(&mut health.os, 120);
+    for disk in &mut health.disks {
+        clean(&mut disk.mount, 256);
+        clean(&mut disk.filesystem, 120);
+    }
+    for service in &mut snapshot.services {
+        clean(&mut service.name, MAX_NAME_LEN);
+        clean(&mut service.target, 256);
+        clean(&mut service.detail, 200);
+    }
+    for project in &mut snapshot.projects {
+        clean(&mut project.name, MAX_NAME_LEN);
+        clean(&mut project.environment, MAX_NAME_LEN);
+        clean_opt(&mut project.version, MAX_NAME_LEN);
+        clean_opt(&mut project.commit, MAX_NAME_LEN);
+        if let Some(event) = &mut project.last_deploy {
+            clean_deploy(event);
+        }
+        project.services.truncate(64);
+        project.services.iter_mut().for_each(|s| clean(s, MAX_NAME_LEN));
+        project.logs.truncate(64);
+        project.logs.iter_mut().for_each(|s| clean(s, MAX_NAME_LEN));
+    }
+}
+
+/// Decodes a snapshot response, checks it with [`check_snapshot`] and cleans its text.
+pub fn read_snapshot(response: &http::Response) -> Result<Snapshot, AgentError> {
+    let mut snapshot: Snapshot = decode(response)?;
+    check_snapshot(&snapshot)?;
+    clean_snapshot(&mut snapshot);
+    Ok(snapshot)
+}
+
+/// Decodes a deploy list response, refusing more events than any request asks for.
+pub fn read_deploys(response: &http::Response) -> Result<DeployList, AgentError> {
+    let mut list: DeployList = decode(response)?;
+    if list.events.len() > 500 {
+        return Err(AgentError::BadResponse("more deploy events than asked for".into()));
+    }
+    list.events.iter_mut().for_each(clean_deploy);
+    Ok(list)
+}
+
+/// Decodes the agent's log list. The agent's names follow [`validate::name`]; any other name is
+/// dropped, because the app sends it back in a request path.
+pub fn read_log_sources(response: &http::Response) -> Result<Vec<LogSourceInfo>, AgentError> {
+    let list: Vec<LogSourceInfo> = decode(response)?;
+    Ok(list.into_iter().filter(|s| validate::name("log name", &s.name).is_ok()).take(64).collect())
 }
 
 pub fn deploys_target(after: u64, limit: u32) -> String {
@@ -105,30 +194,26 @@ impl AgentOverSsh<'_> {
     }
 
     pub async fn snapshot(&self) -> Result<Snapshot, AgentError> {
-        let snapshot: Snapshot = decode(&self.call("GET", "/v1/snapshot", None).await?)?;
-        check_snapshot(&snapshot)?;
-        Ok(snapshot)
+        read_snapshot(&self.call("GET", "/v1/snapshot", None).await?)
     }
 
     pub async fn deploys(&self, after: u64, limit: u32) -> Result<DeployList, AgentError> {
-        let list: DeployList = decode(&self.call("GET", &deploys_target(after, limit), None).await?)?;
-        if list.events.len() > 500 {
-            return Err(AgentError::BadResponse("more deploy events than asked for".into()));
-        }
-        Ok(list)
+        read_deploys(&self.call("GET", &deploys_target(after, limit), None).await?)
     }
 
     pub async fn log_sources(&self) -> Result<Vec<LogSourceInfo>, AgentError> {
-        decode(&self.call("GET", "/v1/logs", None).await?)
+        read_log_sources(&self.call("GET", "/v1/logs", None).await?)
     }
 
     pub async fn logs(&self, source: &str, lines: u32, cursor: Option<&str>) -> Result<LogChunk, AgentError> {
         decode(&self.call("GET", &logs_target(source, lines, cursor), None).await?)
     }
 
-    pub async fn record_deploy(&self, input: &DeployInput) -> Result<pocket_proto::DeployEvent, AgentError> {
+    pub async fn record_deploy(&self, input: &DeployInput) -> Result<DeployEvent, AgentError> {
         let body = serde_json::to_vec(input).map_err(|e| AgentError::BadResponse(e.to_string()))?;
-        decode(&self.call("POST", "/v1/deploys", Some(&body)).await?)
+        let mut event: DeployEvent = decode(&self.call("POST", "/v1/deploys", Some(&body)).await?)?;
+        clean_deploy(&mut event);
+        Ok(event)
     }
 }
 
@@ -199,5 +284,150 @@ mod tests {
         let r = tokio::spawn(r);
         tokio::time::advance(REQUEST_TIMEOUT + Duration::from_secs(1)).await;
         assert!(matches!(r.await.unwrap(), Err(AgentError::Timeout)));
+    }
+
+    fn ok(body: Vec<u8>) -> http::Response {
+        http::Response { status: 200, headers: Vec::new(), body }
+    }
+
+    fn hostile_deploy(seq: u64) -> DeployEvent {
+        DeployEvent {
+            seq,
+            at: 0,
+            project: "shop\u{202E}ipa".into(),
+            environment: "prod\u{1b}[2J".into(),
+            version: "1.4.2\u{2066}".into(),
+            status: pocket_proto::DeployStatus::Succeeded,
+            commit: Some("9f8e\u{0}7d6".into()),
+            message: format!("all good\u{202E}{}", "x".repeat(900)),
+            actor: Some("ci\u{7}".into()),
+        }
+    }
+
+    /// A modified agent on a compromised server answers with control and bidirectional characters
+    /// and over-long text in every field; what the app keeps is visible and bounded.
+    #[test]
+    fn hostile_agent_text_is_made_visible_and_clipped() {
+        use pocket_proto::*;
+        let evil = |s: &str| format!("{s}\u{202E}\u{1b}]0;pwned\u{7}{}", "y".repeat(400));
+        let snapshot = Snapshot {
+            agent: AgentInfo {
+                agent_version: evil("0.1.0"),
+                api_version: API_VERSION,
+                hostname: evil("web"),
+                label: Some(evil("staging")),
+            },
+            health: Health {
+                hostname: evil("web-01"),
+                os: evil("Linux"),
+                uptime_s: 1,
+                cpu: Cpu { usage_pct: Some(1.0), cores: 1, load: None },
+                memory: Memory { total_bytes: 1, used_bytes: 0, swap_total_bytes: 0, swap_used_bytes: 0 },
+                disks: vec![Disk { mount: evil("/"), filesystem: evil("ext4"), total_bytes: 1, used_bytes: 0 }],
+                collected_at: 0,
+                source: Source::Agent,
+            },
+            history: Vec::new(),
+            services: vec![ServiceStatus {
+                name: evil("web"),
+                kind: ServiceKind::Tcp,
+                target: evil("127.0.0.1:80"),
+                state: ServiceState::Up,
+                detail: evil("ok"),
+                latency_ms: None,
+                checked_at: 0,
+            }],
+            projects: vec![ProjectStatus {
+                name: evil("shop"),
+                environment: evil("production"),
+                state: ProjectState::Live,
+                version: Some(evil("1.4.2")),
+                commit: Some(evil("9f8e7d6")),
+                last_deploy: Some(hostile_deploy(1)),
+                services: vec![evil("web"); 100],
+                logs: vec![evil("app"); 100],
+            }],
+            latest_deploy_seq: 1,
+        };
+        let s = read_snapshot(&ok(serde_json::to_vec(&snapshot).unwrap())).unwrap();
+        let p = &s.projects[0];
+        let d = p.last_deploy.as_ref().unwrap();
+        let texts: Vec<&str> = [
+            &s.agent.agent_version,
+            &s.agent.hostname,
+            s.agent.label.as_ref().unwrap(),
+            &s.health.hostname,
+            &s.health.os,
+            &s.health.disks[0].mount,
+            &s.health.disks[0].filesystem,
+            &s.services[0].name,
+            &s.services[0].target,
+            &s.services[0].detail,
+            &p.name,
+            &p.environment,
+            p.version.as_ref().unwrap(),
+            p.commit.as_ref().unwrap(),
+            &p.services[0],
+            &p.logs[0],
+            &d.project,
+            &d.environment,
+            &d.version,
+            d.commit.as_ref().unwrap(),
+            &d.message,
+            d.actor.as_ref().unwrap(),
+        ]
+        .into_iter()
+        .map(String::as_str)
+        .collect();
+        for t in &texts {
+            assert!(!t.chars().any(validate::is_forbidden_char), "{t:?}");
+            assert!(t.chars().count() <= MAX_MESSAGE_LEN, "{} characters", t.chars().count());
+        }
+        assert!(s.health.hostname.starts_with("web-01\\u{202E}\\u{001B}]0;pwned\\u{0007}"), "{}", s.health.hostname);
+        assert_eq!(s.health.hostname.chars().count(), 120);
+        assert_eq!(p.name.chars().count(), MAX_NAME_LEN);
+        assert_eq!(d.message.chars().count(), MAX_MESSAGE_LEN);
+        assert_eq!((p.services.len(), p.logs.len()), (64, 64));
+
+        // Ordinary text is left exactly as sent.
+        let plain = DeployList {
+            events: vec![DeployEvent {
+                project: "shop-api".into(),
+                environment: "production".into(),
+                version: "1.4.2+build.7".into(),
+                commit: Some("9f8e7d6".into()),
+                message: "Ship the new billing endpoint (café)".into(),
+                actor: Some("ci".into()),
+                ..hostile_deploy(2)
+            }],
+            latest_seq: 2,
+        };
+        assert_eq!(read_deploys(&ok(serde_json::to_vec(&plain).unwrap())).unwrap(), plain);
+
+        let list = read_deploys(&ok(serde_json::to_vec(&DeployList { events: vec![hostile_deploy(3)], latest_seq: 3 }).unwrap())).unwrap();
+        let e = &list.events[0];
+        assert_eq!(e.project, "shop\\u{202E}ipa");
+        assert_eq!(e.environment, "prod\\u{001B}[2J");
+        assert_eq!(e.actor.as_deref(), Some("ci\\u{0007}"));
+        assert_eq!(e.message.chars().count(), MAX_MESSAGE_LEN);
+
+        // Log names travel back in a request path: anything that is not a plain name is dropped.
+        let sources = vec![
+            LogSourceInfo { name: "app".into(), exists: true, size_bytes: Some(1) },
+            LogSourceInfo { name: "../../etc/passwd".into(), exists: true, size_bytes: None },
+            LogSourceInfo { name: "a\u{202E}b".into(), exists: true, size_bytes: None },
+        ];
+        let kept = read_log_sources(&ok(serde_json::to_vec(&sources).unwrap())).unwrap();
+        assert_eq!(kept.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["app"]);
+
+        // A decoding error quotes the offending value: it is made visible too.
+        let bad = br#"{"events":[{"seq":1,"at":0,"project":"a","environment":"b","version":"1","status":"ok\u202Eyes"}],"latest_seq":1}"#;
+        match read_deploys(&ok(bad.to_vec())) {
+            Err(AgentError::BadResponse(msg)) => {
+                assert!(!msg.chars().any(validate::is_forbidden_char), "{msg:?}");
+                assert!(msg.contains("\\u{202E}"), "{msg}");
+            }
+            other => panic!("{other:?}"),
+        }
     }
 }
