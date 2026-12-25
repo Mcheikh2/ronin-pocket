@@ -1,7 +1,7 @@
 {
   "name": "ronin-pocket",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A phone-sized companion for developers: SSH with pinned host keys, server health, services, logs and deploy notifications, with secrets in an encrypted vault.",
   "license": "Apache-2.0",
   "type": "module",

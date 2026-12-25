@@ -453,8 +453,10 @@ mod tests {
         }
         // What the app writes stays well inside, with room for a later, costlier standard.
         assert!(KdfParams::STANDARD.check(false).is_ok());
-        assert!(KdfParams::CEILING.m_cost_kib >= 4 * KdfParams::STANDARD.m_cost_kib);
-        assert!(KdfParams::CEILING.t_cost >= 2 * KdfParams::STANDARD.t_cost);
+        const {
+            assert!(KdfParams::CEILING.m_cost_kib >= 4 * KdfParams::STANDARD.m_cost_kib);
+            assert!(KdfParams::CEILING.t_cost >= 2 * KdfParams::STANDARD.t_cost);
+        }
     }
 
     #[test]

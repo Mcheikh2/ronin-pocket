@@ -58,8 +58,8 @@ settings are sealed together, so a pin cannot be edited or swapped without the P
 
 **C3. Argon2id 64 MiB, 3 passes, 1 lane.** Above the commonly cited minimum (19 MiB, 2 passes) with room
 for phones: about 85 ms per unlock on the build machine (docs/PERFORMANCE.md). Files asking for less than 19 MiB/2 passes or
-more than 1 GiB/16 passes/8 lanes are refused before any work, so a crafted file cannot weaken or stall
-the derivation.
+more than 256 MiB/8 passes/4 lanes are refused before any work, so a crafted file cannot weaken or stall
+the derivation. (The ceiling was 1 GiB/16 passes/8 lanes until 0.1.0; wave 3 lowered it, see W3 below.)
 
 **C4. PIN or passphrase, 6 to 64 characters, with a throttle.** A keypad PIN is what people will use on
 a phone; the throttle (five tries, then 30 s doubling to 15 min, kept on disk) protects the app's own
@@ -155,3 +155,41 @@ window-capture tool for its pictures; the logic is covered in `cargo test`
 
 **R6. No `cargo audit`.** It is not installed on the build machine and installing tools was out of
 bounds for the review; `npm audit` was run (0 vulnerabilities). The Rust dependency audit stays open.
+
+## Wave 3 improvement pass (2026-12-25)
+
+Decisions taken while fixing the open issues of the review for version 0.1.1; the record is the
+"Wave 3 improvements" section of [VERIFICATION.md](../VERIFICATION.md).
+
+**W1. Test files live in the repository and are removed, also when a test fails.** The Rust tests used
+`std::env::temp_dir()` and never removed what they made: 301 folders from wave 2 are still in the
+user's temp directory (221 vault, 70 deploy-journal and 10 log-reader folders, left there for the user to
+decide, studio decision D-031). They now use `pocket_proto::testdir::TestDir`, a folder under
+`.scratch/test-tmp` that is removed when it is dropped, which also happens while a failing test unwinds. It is
+compiled only for tests (`cfg(test)`, and the `test-support` feature that the other crates enable in their
+dev-dependencies), so the app never contains it. A test scans the sources so that no test or script asks for
+the system temp folder again. `scripts/test-all.mjs` also points TMP, TEMP and TMPDIR of every suite at
+`.scratch/tmp-test-all` and reports and removes whatever a run left behind. `RONIN_POCKET_KEEP_TEST_DIRS=1`
+keeps the folders for debugging.
+
+**W2. Version 0.1.1, and a release zip that carries the version in its name.** Studio decision D-026:
+every rebuilt package gets a new number. The wave-2 release folder held `ronin-pocket.exe` and
+`pocket-agent.exe` with no version in any file name, so two builds could not be told apart by name.
+`scripts/release.mjs` now writes `ronin-pocket-<version>-windows-x64.zip` (the two programs, LICENSE,
+THIRD_PARTY_NOTICES.md, README.md, the font licence and the examples) next to BUILD.txt and
+SHA256SUMS.txt, the layout of the studio's other Rust projects.
+
+**W3. KDF ceiling 256 MiB, 8 passes, 4 lanes (was 1 GiB, 16, 8).** A crafted vault inside the old ceiling
+made one unlock try take 9.5 s and a peak of 1,051 MiB in the app on the build machine; on a phone that
+much memory can get the app killed. The app only ever writes the standard settings (64 MiB, 3 passes,
+1 lane: `create` uses them and `change_pin` keeps them), so no vault the app made is affected. The new
+ceiling keeps four times the standard memory and more than twice its passes as room for a costlier
+standard later.
+
+**W4. pocket-agent pauses after a failed accept.** Errors about one connection (reset, aborted,
+refused, interrupted) are retried at once, as hyper and axum do; anything else waits 50 ms, doubling to
+1 s, so running out of file handles cannot keep a core busy. One line is logged per run of failures.
+
+**W5. The `Bearer` scheme name is matched case-insensitively.** RFC 9110 makes scheme names
+case-insensitive and RFC 6750 allows one or more spaces before the token. The token itself is still
+compared exactly and in constant time.
