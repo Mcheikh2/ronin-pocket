@@ -58,8 +58,10 @@ impl KdfParams {
     pub const STANDARD: KdfParams = KdfParams { m_cost_kib: 64 * 1024, t_cost: 3, p_cost: 1 };
     /// OWASP's minimum for Argon2id (19 MiB, 2 passes).
     pub const FLOOR: KdfParams = KdfParams { m_cost_kib: 19 * 1024, t_cost: 2, p_cost: 1 };
-    /// Protects against a crafted file that would make unlocking eat all memory.
-    pub const CEILING: KdfParams = KdfParams { m_cost_kib: 1024 * 1024, t_cost: 16, p_cost: 8 };
+    /// Protects against a crafted file that would make unlocking eat memory and time: 256 MiB, 8 passes,
+    /// 4 lanes, four times the standard memory and over twice its passes. Until 0.1.0 it was 1 GiB,
+    /// 16 passes, 8 lanes, which let one unlock try take 1 GiB, too much for a phone.
+    pub const CEILING: KdfParams = KdfParams { m_cost_kib: 256 * 1024, t_cost: 8, p_cost: 4 };
 
     fn check(&self, allow_weak: bool) -> Result<(), VaultError> {
         let floor_ok = self.m_cost_kib >= Self::FLOOR.m_cost_kib && self.t_cost >= Self::FLOOR.t_cost;
@@ -433,6 +435,26 @@ mod tests {
             e.to_string(),
             "the vault asks for key-derivation settings outside the allowed range (4194304 KiB of memory, 1 passes, 1 lanes)"
         );
+    }
+
+    #[test]
+    fn settings_that_would_cost_a_phone_too_much_are_refused_before_any_work() {
+        // 1 GiB, 16 passes, 8 lanes was inside the ceiling until 0.1.0: one unlock try of such a file
+        // took 9.5 s and 1 GiB of memory on the build machine (tests/review/vault-cases.mjs).
+        let path = scratch("ceiling");
+        UnlockedVault::create_with_params(&path, "482915", sample(), TEST_KDF).unwrap();
+        let mut bytes = fs::read(&path).unwrap();
+        for (m, t, p) in [(1024 * 1024, 16, 8), (512 * 1024, 3, 1), (64 * 1024, 9, 1), (64 * 1024, 3, 5)] {
+            bytes[12..16].copy_from_slice(&u32::to_le_bytes(m));
+            bytes[16..20].copy_from_slice(&u32::to_le_bytes(t));
+            bytes[20..24].copy_from_slice(&u32::to_le_bytes(p));
+            fs::write(&path, &bytes).unwrap();
+            assert!(matches!(inspect(&path), Err(VaultError::UnsupportedKdf(_))), "{m} KiB, {t} passes, {p} lanes was accepted");
+        }
+        // What the app writes stays well inside, with room for a later, costlier standard.
+        assert!(KdfParams::STANDARD.check(false).is_ok());
+        assert!(KdfParams::CEILING.m_cost_kib >= 4 * KdfParams::STANDARD.m_cost_kib);
+        assert!(KdfParams::CEILING.t_cost >= 2 * KdfParams::STANDARD.t_cost);
     }
 
     #[test]
