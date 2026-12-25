@@ -1,0 +1,10 @@
+[package]
+name = "pocket-agent"
+description = "Small server agent for Ronin Pocket: a token-authenticated status API on loopback"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+pocket-proto = { path = "../pocket-proto" }

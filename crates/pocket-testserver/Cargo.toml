@@ -1,0 +1,10 @@
+[package]
+name = "pocket-testserver"
+description = "TEST ONLY: a scripted russh server on 127.0.0.1 for Ronin Pocket's tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]

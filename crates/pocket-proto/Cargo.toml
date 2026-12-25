@@ -1,0 +1,15 @@
+[package]
+name = "pocket-proto"
+description = "Wire types, input validation and strict HTTP/1.1 framing shared by Ronin Pocket and pocket-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["io-util", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util", "time", "macros", "rt"] }
