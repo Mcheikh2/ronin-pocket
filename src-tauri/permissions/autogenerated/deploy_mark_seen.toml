@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-deploy-mark-seen"
+description = "Enables the deploy_mark_seen command without any pre-configured scope."
+commands.allow = ["deploy_mark_seen"]
+
+[[permission]]
+identifier = "deny-deploy-mark-seen"
+description = "Denies the deploy_mark_seen command without any pre-configured scope."
+commands.deny = ["deploy_mark_seen"]

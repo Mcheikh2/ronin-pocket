@@ -1,0 +1,36 @@
+{
+  "name": "ronin-pocket",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A phone-sized companion for developers: SSH with pinned host keys, server health, services, logs and deploy notifications, with secrets in an encrypted vault.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev:web": "vite --host 127.0.0.1 --port 47260 --strictPort",
+    "build:web": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "tauri": "tauri",
+    "build:app": "tauri build --no-bundle",
+    "build:app:debug": "tauri build --debug --no-bundle",
+    "test:unit": "node --test tests/unit/*.test.ts",
+    "test:rust": "cargo test --workspace",
+    "test:e2e": "node tests/e2e/ui-e2e.mjs",
+    "test": "node scripts/test-all.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
+    "measure": "node scripts/measure.mjs",
+    "notices": "node scripts/third-party.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "devDependencies": {
+    "@fontsource/b612": "^6.0.0",
+    "@fontsource/b612-mono": "^6.0.0",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^24.19.5",
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

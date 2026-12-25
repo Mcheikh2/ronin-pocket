@@ -46,6 +46,8 @@ struct RawConfig {
     listen: String,
     #[serde(default)]
     label: Option<String>,
+    #[serde(default)]
+    hostname: Option<String>,
     #[serde(default = "default_token_file")]
     token_file: PathBuf,
     #[serde(default = "default_data_dir")]
@@ -87,6 +89,8 @@ fn default_check() -> u64 {
 pub struct Config {
     pub listen: SocketAddr,
     pub label: Option<String>,
+    /// Reported instead of the machine's own host name, when set.
+    pub hostname: Option<String>,
     pub token_file: PathBuf,
     pub data_dir: PathBuf,
     pub sample_interval_secs: u64,
@@ -171,6 +175,9 @@ impl Config {
         if let Some(label) = &raw.label {
             validate::text("label", label, 40).map_err(|e| err(e.0))?;
         }
+        if let Some(hostname) = &raw.hostname {
+            validate::name("hostname", hostname).map_err(|e| err(e.0))?;
+        }
         if !(1..=3600).contains(&raw.sample_interval_secs) || !(5..=3600).contains(&raw.check_interval_secs) {
             return Err(err("sample_interval_secs must be 1-3600 and check_interval_secs 5-3600"));
         }
@@ -208,6 +215,7 @@ impl Config {
         Ok(Config {
             listen,
             label: raw.label,
+            hostname: raw.hostname,
             token_file: resolve(&raw.token_file),
             data_dir: resolve(&raw.data_dir),
             sample_interval_secs: raw.sample_interval_secs,
@@ -239,6 +247,7 @@ pub fn starter(listen_port: u16, label: &str) -> String {
 # The agent listens on loopback only; Ronin Pocket reaches it through your SSH connection.\n\
 listen = \"127.0.0.1:{listen_port}\"\n\
 label = \"{label}\"\n\
+# hostname = \"web-01\"     # reported instead of the machine's host name\n\
 token_file = \"token\"\n\
 data_dir = \"data\"\n\
 sample_interval_secs = 5\n\
@@ -268,6 +277,14 @@ mod tests {
 
     fn parse(text: &str) -> Result<Config, ConfigError> {
         Config::parse(text, Path::new("/etc/ronin-pocket/agent.toml"))
+    }
+
+    #[test]
+    fn hostname_override_is_checked() {
+        let c = parse("hostname = \"web-01\"").unwrap();
+        assert_eq!(c.hostname.as_deref(), Some("web-01"));
+        assert!(parse("hostname = \"web 01; rm\"").is_err());
+        assert!(parse("").unwrap().hostname.is_none());
     }
 
     #[test]

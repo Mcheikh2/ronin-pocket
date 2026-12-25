@@ -43,7 +43,10 @@ impl State {
     }
 
     pub async fn sample(&self) {
-        let h = self.collector.lock().await.read();
+        let mut h = self.collector.lock().await.read();
+        if let Some(name) = &self.config.hostname {
+            h.hostname = name.clone();
+        }
         self.history.lock().await.push_health(&h);
         *self.health.write().await = Some(h);
     }

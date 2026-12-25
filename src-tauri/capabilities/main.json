@@ -1,0 +1,35 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Everything the main window may call: each Ronin Pocket command by name. No plugins: no shell, file system, HTTP, clipboard or opener access.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-app-status",
+    "allow-vault-create",
+    "allow-vault-unlock",
+    "allow-vault-lock",
+    "allow-vault-change-pin",
+    "allow-touch",
+    "allow-overview",
+    "allow-settings-save",
+    "allow-key-generate",
+    "allow-key-delete",
+    "allow-server-save",
+    "allow-server-delete",
+    "allow-server-connect",
+    "allow-server-disconnect",
+    "allow-server-refresh",
+    "allow-refresh-all",
+    "allow-hostkey-trust",
+    "allow-hostkey-forget",
+    "allow-agent-enroll",
+    "allow-agent-token-set",
+    "allow-log-sources",
+    "allow-log-follow",
+    "allow-log-stop",
+    "allow-deploy-feed",
+    "allow-deploy-mark-seen"
+  ]
+}

@@ -49,8 +49,12 @@ async fn agentless_services(session: &SshSession, entry: &ServerEntry) -> Result
     Ok(agentless::parse_systemctl(&entry.units, &out.stdout_text(), now_ms()))
 }
 
-/// Refreshes one server over an open session.
-pub async fn refresh(session: &SshSession, entry: &ServerEntry, deploys_after: u64) -> ServerReport {
+/// How many past deploy events a first refresh fetches when the app has none of a server's yet.
+pub const RECENT_DEPLOYS: u64 = 30;
+
+/// Refreshes one server over an open session. `deploys_after` is the last deploy event the app
+/// already holds; `None` fetches the most recent [`RECENT_DEPLOYS`] events instead.
+pub async fn refresh(session: &SshSession, entry: &ServerEntry, deploys_after: Option<u64>) -> ServerReport {
     let mut report = ServerReport { refreshed_at: now_ms(), ..Default::default() };
     let mut agent_ok = false;
     if let Some(link) = &entry.agent {
@@ -67,8 +71,9 @@ pub async fn refresh(session: &SshSession, entry: &ServerEntry, deploys_after: u
                         report.services = s.services;
                         report.projects = s.projects;
                         report.agent = Some(s.agent);
-                        if s.latest_deploy_seq > deploys_after {
-                            match agent.deploys(deploys_after, 50).await {
+                        let after = deploys_after.unwrap_or(s.latest_deploy_seq.saturating_sub(RECENT_DEPLOYS));
+                        if s.latest_deploy_seq > after {
+                            match agent.deploys(after, 50).await {
                                 Ok(list) => report.new_deploys = list.events,
                                 Err(e) => report.problems.push(format!("agent deploys: {e}")),
                             }

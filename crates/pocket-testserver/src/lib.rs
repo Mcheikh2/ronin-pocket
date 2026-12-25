@@ -116,6 +116,8 @@ fn script(shared: &Shared, command: &str) -> Script {
         let answers: Vec<&str> = units
             .split(' ')
             .map(|u| u.trim_matches('\''))
+            // Like systemctl, a unit name without a type means a .service unit.
+            .map(|u| if u.contains('.') { u.to_string() } else { format!("{u}.service") })
             .map(|u| fixture::UNITS.iter().find(|(name, _)| *name == u).map(|(_, a)| *a).unwrap_or("inactive"))
             .collect();
         let code = if answers.iter().all(|a| *a == "active") { 0 } else { 3 };

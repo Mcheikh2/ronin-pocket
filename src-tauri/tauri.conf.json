@@ -1,0 +1,64 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Ronin Pocket",
+  "mainBinaryName": "ronin-pocket",
+  "version": "0.1.0",
+  "identifier": "dev.roninlabs.pocket",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://127.0.0.1:47260",
+    "beforeDevCommand": "npm run dev:web",
+    "beforeBuildCommand": "npm run build:web"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Ronin Pocket",
+        "width": 412,
+        "height": 915,
+        "minWidth": 320,
+        "minHeight": 560,
+        "center": true,
+        "backgroundColor": "#000000",
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self'",
+        "img-src": "'self' data:",
+        "font-src": "'self'",
+        "connect-src": "ipc: http://ipc.localhost",
+        "frame-src": "'none'",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "form-action": "'none'"
+      }
+    }
+  },
+  "bundle": {
+    "active": false,
+    "targets": [
+      "nsis"
+    ],
+    "category": "DeveloperTool",
+    "shortDescription": "A phone-sized companion for developers",
+    "longDescription": "SSH with pinned host keys, server health, services, logs and deploy notifications, with keys and tokens in an encrypted vault.",
+    "license": "Apache-2.0",
+    "licenseFile": "../LICENSE",
+    "publisher": "RONIN Labs",
+    "copyright": "Copyright 2026 RONIN Labs contributors",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

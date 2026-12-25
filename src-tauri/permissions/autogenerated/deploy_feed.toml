@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-deploy-feed"
+description = "Enables the deploy_feed command without any pre-configured scope."
+commands.allow = ["deploy_feed"]
+
+[[permission]]
+identifier = "deny-deploy-feed"
+description = "Denies the deploy_feed command without any pre-configured scope."
+commands.deny = ["deploy_feed"]

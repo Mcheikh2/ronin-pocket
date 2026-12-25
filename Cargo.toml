@@ -5,6 +5,7 @@ members = [
   "crates/pocket-core",
   "crates/pocket-agent",
   "crates/pocket-testserver",
+  "src-tauri",
 ]
 
 [workspace.package]
@@ -18,3 +19,14 @@ opt-level = 3
 lto = "thin"
 codegen-units = 4
 strip = "symbols"
+
+# The vault's key derivation (Argon2id, 64 MiB) takes seconds without optimisation; debug builds and
+# tests optimise these crates so unlocking stays under a second.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.dev.package.chacha20poly1305]
+opt-level = 3

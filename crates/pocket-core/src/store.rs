@@ -31,7 +31,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { theme: Theme::Auto, auto_lock_minutes: 5, refresh_seconds: 30 }
+        Settings { theme: Theme::Night, auto_lock_minutes: 5, refresh_seconds: 30 }
     }
 }
 

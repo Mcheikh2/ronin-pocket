@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-log-sources"
+description = "Enables the log_sources command without any pre-configured scope."
+commands.allow = ["log_sources"]
+
+[[permission]]
+identifier = "deny-log-sources"
+description = "Denies the log_sources command without any pre-configured scope."
+commands.deny = ["log_sources"]

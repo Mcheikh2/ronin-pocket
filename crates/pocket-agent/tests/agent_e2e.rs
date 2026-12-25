@@ -262,11 +262,11 @@ async fn agent_end_to_end() {
         units: vec![],
         created_at: 0,
     };
-    let report = monitor::refresh(&session, &entry, 0).await;
+    let report = monitor::refresh(&session, &entry, Some(0)).await;
     assert!(report.problems.is_empty(), "{:?}", report.problems);
     assert_eq!(report.new_deploys.len(), 2);
     assert_eq!(report.agent.as_ref().unwrap().label.as_deref(), Some("local test agent"));
-    let report = monitor::refresh(&session, &entry, 2).await;
+    let report = monitor::refresh(&session, &entry, Some(2)).await;
     assert!(report.new_deploys.is_empty(), "nothing newer than #2");
 
     // Following a log through the agent: backlog, then an appended line.

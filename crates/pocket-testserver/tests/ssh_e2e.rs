@@ -109,7 +109,7 @@ async fn ssh_end_to_end_against_the_test_server() {
     assert_eq!(session.host_key.fingerprint, server.fingerprint);
 
     // 3. Health checks over exec: parsed, labelled as fixture data; systemctl services.
-    let report = monitor::refresh(&session, &entry(), 0).await;
+    let report = monitor::refresh(&session, &entry(), None).await;
     assert!(report.problems.is_empty(), "{:?}", report.problems);
     let health = report.health.expect("health");
     assert_eq!(health.source, Source::Fixture);
