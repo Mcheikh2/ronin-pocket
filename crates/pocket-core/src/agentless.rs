@@ -2,7 +2,7 @@
 //! SSH exec. The commands are fixed strings; the only user-supplied parts (log paths and unit
 //! names) are validated by [`crate::store`] and single-quoted here.
 
-use pocket_proto::{Cpu, Disk, Health, LogLevel, LogLine, Memory, ServiceKind, ServiceState, ServiceStatus, Source};
+use pocket_proto::{Cpu, Disk, Health, LogLine, Memory, ServiceKind, ServiceState, ServiceStatus, Source};
 
 /// The one command run for a health reading. Sections are separated by `@@ronin:<name>` lines.
 /// It takes one second because CPU use is the difference of two `/proc/stat` readings.
@@ -225,29 +225,14 @@ pub fn parse_systemctl(units: &[String], output: &str, checked_at: i64) -> Vec<S
         .collect()
 }
 
-/// Guesses a level from common log formats (`ERROR`, `level=warn`, `[E]`...).
-pub fn classify(line: &str) -> Option<LogLevel> {
-    let head: String = line.chars().take(96).collect::<String>().to_ascii_uppercase();
-    let has = |words: &[&str]| words.iter().any(|w| head.contains(w));
-    if has(&[" ERROR ", "[ERROR]", "LEVEL=ERROR", " ERR ", "[E]", " FATAL ", "[FATAL]", " CRIT", "\"LEVEL\":\"ERROR\"", " PANIC"]) {
-        Some(LogLevel::Error)
-    } else if has(&[" WARN ", "[WARN]", " WARNING ", "[WARNING]", "LEVEL=WARN", "[W]", "\"LEVEL\":\"WARN"]) {
-        Some(LogLevel::Warn)
-    } else if has(&[" INFO ", "[INFO]", "LEVEL=INFO", "[I]", "\"LEVEL\":\"INFO\""]) {
-        Some(LogLevel::Info)
-    } else if has(&[" DEBUG ", "[DEBUG]", "LEVEL=DEBUG", " TRACE ", "[D]"]) {
-        Some(LogLevel::Debug)
-    } else {
-        None
-    }
-}
+pub use pocket_proto::logtext::classify;
 
 /// Turns raw bytes from a log into display-safe lines (at most 2,000 characters each).
 pub fn to_log_lines(text: &str) -> Vec<LogLine> {
     text.lines()
         .map(|l| {
             let visible: String = pocket_proto::validate::make_visible(l.trim_end_matches('\r')).chars().take(2000).collect();
-            LogLine { level: classify(&format!(" {visible} ")), text: visible }
+            LogLine { level: classify(&visible), text: visible }
         })
         .collect()
 }
@@ -255,6 +240,7 @@ pub fn to_log_lines(text: &str) -> Vec<LogLine> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pocket_proto::LogLevel;
 
     const REAL_LIKE: &str = "@@ronin:hostname\nweb-01\n@@ronin:os\nLinux 6.1.0-28-amd64\n@@ronin:uptime\n356012.55 1400000.10\n\
 @@ronin:loadavg\n0.52 0.58 0.59 1/389 12345\n@@ronin:nproc\n4\n@@ronin:meminfo\nMemTotal:        8000000 kB\nMemFree:          500000 kB\n\
@@ -357,10 +343,7 @@ tmpfs                800000     1000    799000       1% /run\n/dev/sda1         
 
     #[test]
     fn classifies_common_log_levels() {
-        assert_eq!(classify(" 2026-12-25T10:00:00Z ERROR db timeout "), Some(LogLevel::Error));
-        assert_eq!(classify(" level=warn msg=slow "), Some(LogLevel::Warn));
-        assert_eq!(classify(" {\"level\":\"info\",\"msg\":\"ok\"} "), Some(LogLevel::Info));
-        assert_eq!(classify(" GET /health 200 "), None);
+        assert_eq!(classify("2026-12-25T10:00:00Z ERROR db timeout"), Some(LogLevel::Error));
         let lines = to_log_lines("a\tb\r\n\u{1b}[31mred\n");
         assert_eq!(lines[0].text, "a    b");
         assert_eq!(lines[1].text, "\\u{001B}[31mred");

@@ -212,8 +212,8 @@ pub struct LogChunk {
     pub cursor: String,
     /// The file shrank or was replaced since the cursor was issued; reading restarted at its start.
     pub rotated: bool,
-    /// Lines dropped because the chunk hit its size limit.
-    pub skipped_lines: u32,
+    /// Bytes jumped over because the log grew faster than it was read.
+    pub skipped_bytes: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

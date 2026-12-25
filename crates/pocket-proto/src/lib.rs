@@ -1,7 +1,9 @@
 //! Shared wire types, input rules and HTTP framing for Ronin Pocket and pocket-agent.
 
 pub mod api;
+pub mod fsutil;
 pub mod http;
+pub mod logtext;
 pub mod validate;
 
 pub use api::*;

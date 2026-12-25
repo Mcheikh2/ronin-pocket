@@ -215,8 +215,9 @@ async fn follow_agent(
                 if chunk.rotated {
                     let _ = sink.send(TailEvent::Notice { text: "the log was rotated or truncated; reading from its start".into() }).await;
                 }
-                if chunk.skipped_lines > 0 {
-                    let _ = sink.send(TailEvent::Notice { text: format!("{} lines skipped (too much at once)", chunk.skipped_lines) }).await;
+                if chunk.skipped_bytes > 0 {
+                    let kib = chunk.skipped_bytes.div_ceil(1024);
+                    let _ = sink.send(TailEvent::Notice { text: format!("{kib} KiB of log skipped (it grew faster than it was read)") }).await;
                 }
                 cursor = Some(chunk.cursor);
                 let lines: Vec<LogLine> = chunk
@@ -225,7 +226,7 @@ async fn follow_agent(
                     .take(2000)
                     .map(|l| {
                         let text: String = pocket_proto::validate::make_visible(&l.text).chars().take(2000).collect();
-                        LogLine { level: l.level.or_else(|| agentless::classify(&format!(" {text} "))), text }
+                        LogLine { level: l.level.or_else(|| agentless::classify(&text)), text }
                     })
                     .collect();
                 if !lines.is_empty() && sink.send(TailEvent::Lines { lines }).await.is_err() {

@@ -23,7 +23,6 @@
 //! disk and then renamed over the old file, so an interrupted write leaves the old vault intact.
 
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use argon2::{Algorithm, Argon2, Params, Version};
@@ -201,31 +200,7 @@ fn parse(bytes: &[u8], allow_weak: bool) -> Result<Parsed<'_>, VaultError> {
     Ok(Parsed { params, salt, nonce, aad: &bytes[..HEADER_LEN], ciphertext: &bytes[HEADER_LEN..] })
 }
 
-/// Writes `bytes` to `path` atomically: temporary file in the same folder, flush, rename.
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    fs::create_dir_all(dir)?;
-    let mut suffix = [0u8; 6];
-    rand::fill(&mut suffix);
-    let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("vault");
-    let tmp = dir.join(format!(".{file_name}.{}.tmp", hex(&suffix)));
-    let result = (|| {
-        let mut f = fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
-        drop(f);
-        fs::rename(&tmp, path)?;
-        #[cfg(unix)]
-        if let Ok(d) = fs::File::open(dir) {
-            let _ = d.sync_all();
-        }
-        Ok(())
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    result
-}
+pub use pocket_proto::fsutil::write_atomic;
 
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
