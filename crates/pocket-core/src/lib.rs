@@ -9,6 +9,10 @@
 //! * [`monitor`]: one refresh of a server, and following a log.
 //! * [`throttle`]: delays after wrong PINs.
 
+// SshError carries the presented and pinned host keys so the app can show them; it is returned
+// at most once per connection attempt, so its size does not matter and boxing would only add noise.
+#![allow(clippy::result_large_err)]
+
 pub mod agent_client;
 pub mod agentless;
 pub mod hostkey;

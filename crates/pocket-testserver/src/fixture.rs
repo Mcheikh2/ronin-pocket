@@ -9,12 +9,8 @@ pub const HOSTNAME: &str = "fixture-web-01";
 pub const LOG_FILES: &[&str] = &["/var/log/demo/api.log", "/var/log/demo/worker.log"];
 
 /// Answers of the scripted `systemctl is-active`. Units not listed answer "inactive".
-pub const UNITS: &[(&str, &str)] = &[
-    ("nginx.service", "active"),
-    ("api.service", "active"),
-    ("worker.service", "failed"),
-    ("postgresql.service", "active"),
-];
+pub const UNITS: &[(&str, &str)] =
+    &[("nginx.service", "active"), ("api.service", "active"), ("worker.service", "failed"), ("postgresql.service", "active")];
 
 /// A slow, repeating wave so successive health readings differ like a real machine's.
 fn wave(n: u64, period: u64, low: f64, high: f64) -> f64 {

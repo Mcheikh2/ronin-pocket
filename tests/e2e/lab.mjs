@@ -137,6 +137,8 @@ export function makeLab(name, { fresh = true, profile } = {}) {
   const serverBin = binary("pocket-testserver", profile);
   const lab = {
     ...p,
+    agentBin,
+    serverBin,
     agent: null,
     ssh: null,
     async startAgent() {

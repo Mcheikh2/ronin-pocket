@@ -128,7 +128,9 @@ fn check_service(s: &ServiceConfig) -> Result<(), ConfigError> {
             }
         }
         ServiceKind::Http => {
-            let rest = t.strip_prefix("http://").ok_or_else(|| err(format!("service {}: http target must start with http:// (no TLS)", s.name)))?;
+            let rest = t
+                .strip_prefix("http://")
+                .ok_or_else(|| err(format!("service {}: http target must start with http:// (no TLS)", s.name)))?;
             let authority = rest.split('/').next().unwrap_or("");
             if authority.is_empty() || authority.contains('@') {
                 return Err(err(format!("service {}: http target needs a host and no user info", s.name)));
@@ -140,7 +142,8 @@ fn check_service(s: &ServiceConfig) -> Result<(), ConfigError> {
             }
         }
         ServiceKind::Systemd => {
-            if t.starts_with('-') || !t.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-' | b'_' | b'.' | b'@' | b'\\')) {
+            if t.starts_with('-') || !t.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-' | b'_' | b'.' | b'@' | b'\\'))
+            {
                 return Err(err(format!("service {}: not a valid systemd unit name", s.name)));
             }
         }
@@ -166,11 +169,10 @@ impl Config {
 
     pub fn parse(text: &str, path: &Path) -> Result<Config, ConfigError> {
         let raw: RawConfig = toml::from_str(text).map_err(|e| err(format!("{}: {e}", path.display())))?;
-        let listen: SocketAddr = raw.listen.parse().map_err(|_| err(format!("listen = {:?} is not an address like 127.0.0.1:47261", raw.listen)))?;
+        let listen: SocketAddr =
+            raw.listen.parse().map_err(|_| err(format!("listen = {:?} is not an address like 127.0.0.1:47261", raw.listen)))?;
         if !listen.ip().is_loopback() {
-            return Err(err(format!(
-                "listen = {listen}: pocket-agent listens on a loopback address only; the app reaches it through SSH"
-            )));
+            return Err(err(format!("listen = {listen}: pocket-agent listens on a loopback address only; the app reaches it through SSH")));
         }
         if let Some(label) = &raw.label {
             validate::text("label", label, 40).map_err(|e| err(e.0))?;
@@ -232,11 +234,7 @@ impl Config {
         if let Ok(p) = std::env::var("POCKET_AGENT_CONFIG") {
             return PathBuf::from(p);
         }
-        if cfg!(windows) {
-            PathBuf::from("pocket-agent.toml")
-        } else {
-            PathBuf::from("/etc/ronin-pocket/agent.toml")
-        }
+        if cfg!(windows) { PathBuf::from("pocket-agent.toml") } else { PathBuf::from("/etc/ronin-pocket/agent.toml") }
     }
 }
 
@@ -285,6 +283,17 @@ mod tests {
         assert_eq!(c.hostname.as_deref(), Some("web-01"));
         assert!(parse("hostname = \"web 01; rm\"").is_err());
         assert!(parse("").unwrap().hostname.is_none());
+    }
+
+    #[test]
+    fn the_example_config_parses() {
+        let c = parse(include_str!("../../../examples/pocket-agent.example.toml")).unwrap();
+        assert_eq!(c.listen.port(), 47261);
+        assert_eq!(c.services.len(), 4);
+        assert_eq!(c.logs.len(), 2);
+        assert_eq!(c.projects.len(), 2);
+        assert!(c.token_file.ends_with("token"));
+        assert_eq!(c.data_dir, PathBuf::from("/var/lib/ronin-pocket"));
     }
 
     #[test]

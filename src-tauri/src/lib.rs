@@ -3,6 +3,10 @@
 //! Desktop builds open one phone-sized window (412x915, or `RONIN_POCKET_WINDOW=390x844`); phone
 //! builds enter through the same [`run`] function, marked as the mobile entry point.
 
+// pocket-core's SshError carries the presented and pinned host keys so the app can show them; it is returned
+// at most once per connection attempt, so its size does not matter and boxing would only add noise.
+#![allow(clippy::result_large_err)]
+
 mod app;
 mod commands;
 mod error;
@@ -29,10 +33,8 @@ pub fn run() {
             let dir = app::data_dir(std::env::var_os(DATA_DIR_ENV), || app.path().app_data_dir().ok())
                 .ok_or("no folder for the vault: set RONIN_POCKET_DATA_DIR")?;
             std::fs::create_dir_all(&dir)?;
-            let auto_lock_override = std::env::var(AUTO_LOCK_TEST_ENV)
-                .ok()
-                .and_then(|v| v.trim().parse::<i64>().ok())
-                .map(|s| s.saturating_mul(1000));
+            let auto_lock_override =
+                std::env::var(AUTO_LOCK_TEST_ENV).ok().and_then(|v| v.trim().parse::<i64>().ok()).map(|s| s.saturating_mul(1000));
             let state = Arc::new(App::new(dir, auto_lock_override));
             app.manage(state.clone());
             tauri::async_runtime::spawn(async move {
@@ -43,13 +45,7 @@ pub fn run() {
             });
             // The window is made here ("create": false in tauri.conf.json) so desktop builds can
             // take their size from RONIN_POCKET_WINDOW.
-            let main = app
-                .config()
-                .app
-                .windows
-                .iter()
-                .find(|w| w.label == "main")
-                .ok_or("tauri.conf.json has no window labelled main")?;
+            let main = app.config().app.windows.iter().find(|w| w.label == "main").ok_or("tauri.conf.json has no window labelled main")?;
             let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), main)?;
             #[cfg(desktop)]
             let builder = match std::env::var(WINDOW_ENV).ok().as_deref().and_then(app::parse_window_size) {
@@ -60,10 +56,10 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::Destroyed = event {
-                if let Some(state) = window.try_state::<Arc<App>>() {
-                    state.lock_now();
-                }
+            if let tauri::WindowEvent::Destroyed = event
+                && let Some(state) = window.try_state::<Arc<App>>()
+            {
+                state.lock_now();
             }
         })
         .invoke_handler(tauri::generate_handler![

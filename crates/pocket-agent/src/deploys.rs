@@ -63,7 +63,15 @@ impl Journal {
         let spool = data_dir.join("spool");
         fs::create_dir_all(&spool)?;
         let path = data_dir.join("deploys.jsonl");
-        let mut journal = Journal { path, spool, events: VecDeque::new(), lines_in_file: 0, next_seq: 1, max_keep: max_keep.max(1), warnings: Vec::new() };
+        let mut journal = Journal {
+            path,
+            spool,
+            events: VecDeque::new(),
+            lines_in_file: 0,
+            next_seq: 1,
+            max_keep: max_keep.max(1),
+            warnings: Vec::new(),
+        };
         let bytes = match fs::read(&journal.path) {
             Ok(b) => b,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(journal),
@@ -148,10 +156,8 @@ impl Journal {
     /// Records spooled events in file-name order and deletes their files. Returns how many.
     pub fn ingest_spool(&mut self) -> usize {
         let Ok(dir) = fs::read_dir(&self.spool) else { return 0 };
-        let mut files: Vec<PathBuf> = dir
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|x| x == "json"))
-            .collect();
+        let mut files: Vec<PathBuf> =
+            dir.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
         files.sort();
         let mut recorded = 0;
         for file in files {
@@ -187,10 +193,8 @@ impl Journal {
 
     /// Status of every configured project plus any project that only appears in deploy events.
     pub fn projects(&self, configured: &[ProjectConfig], services: &[ServiceStatus]) -> Vec<ProjectStatus> {
-        let mut names: Vec<(String, String, Vec<String>, Vec<String>)> = configured
-            .iter()
-            .map(|p| (p.name.clone(), p.environment.clone(), p.services.clone(), p.logs.clone()))
-            .collect();
+        let mut names: Vec<(String, String, Vec<String>, Vec<String>)> =
+            configured.iter().map(|p| (p.name.clone(), p.environment.clone(), p.services.clone(), p.logs.clone())).collect();
         for e in &self.events {
             if !names.iter().any(|(n, env, _, _)| *n == e.project && *env == e.environment) {
                 names.push((e.project.clone(), e.environment.clone(), Vec::new(), Vec::new()));

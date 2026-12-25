@@ -42,14 +42,28 @@ pub enum Link {
     Idle,
     Connected,
     /// First contact: the key is shown for confirmation; nothing was sent to the server.
-    UnknownHost { presented: PresentedKey, grouped: String },
+    UnknownHost {
+        presented: PresentedKey,
+        grouped: String,
+    },
     /// The key differs from the pinned one: blocked before login.
-    Mismatch { pinned: HostPin, presented: PresentedKey, pinned_grouped: String, presented_grouped: String },
+    Mismatch {
+        pinned: HostPin,
+        presented: PresentedKey,
+        pinned_grouped: String,
+        presented_grouped: String,
+    },
     /// The server refused the key; `public_key` is what to add to its authorized_keys.
-    AuthRejected { public_key: String },
-    Unreachable { message: String },
+    AuthRejected {
+        public_key: String,
+    },
+    Unreachable {
+        message: String,
+    },
     Certificate,
-    Error { message: String },
+    Error {
+        message: String,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -544,10 +558,10 @@ impl App {
     /// An open session for the server, connecting if needed. Connecting needs a pin unless
     /// `first_contact` is set, in which case an unknown key comes back for confirmation.
     async fn session(&self, id: &str, first_contact: bool) -> Result<Arc<SshSession>, Link> {
-        if let Some(s) = lock(&self.sessions).get(id).cloned() {
-            if !s.is_closed() {
-                return Ok(s);
-            }
+        if let Some(s) = lock(&self.sessions).get(id).cloned()
+            && !s.is_closed()
+        {
+            return Ok(s);
         }
         lock(&self.sessions).remove(id);
         let generation = self.generation();
@@ -767,13 +781,13 @@ impl App {
         {
             let mut feed = lock(&self.feed);
             let known = feed.known.get(id).copied();
-            if let (Some(latest), Some(k)) = (latest, known) {
-                if latest < k {
-                    // The agent's journal started over: forget what came from it before.
-                    feed.items.retain(|(sid, _)| sid != id);
-                    feed.known.remove(id);
-                    reset = true;
-                }
+            if let (Some(latest), Some(k)) = (latest, known)
+                && latest < k
+            {
+                // The agent's journal started over: forget what came from it before.
+                feed.items.retain(|(sid, _)| sid != id);
+                feed.known.remove(id);
+                reset = true;
             }
             let known = feed.known.get(id).copied();
             let mut max = known.unwrap_or(0);
@@ -789,10 +803,8 @@ impl App {
             feed.items.sort_by(|a, b| b.1.at.cmp(&a.1.at).then(b.1.seq.cmp(&a.1.seq)));
             feed.items.truncate(FEED_LIMIT);
         }
-        if reset {
-            if let Some(v) = lock(&self.vault).as_mut() {
-                v.data.deploy_seen.insert(id.to_string(), 0);
-            }
+        if reset && let Some(v) = lock(&self.vault).as_mut() {
+            v.data.deploy_seen.insert(id.to_string(), 0);
         }
     }
 

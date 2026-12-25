@@ -148,9 +148,7 @@ pub fn check_host(host: &str) -> Result<(), StoreError> {
         return Err(invalid("host must not start with '-' or '.'"));
     }
     let ipv6 = host.contains(':');
-    let ok = host.bytes().all(|b| {
-        b.is_ascii_alphanumeric() || b == b'.' || b == b'-' || (ipv6 && b == b':')
-    });
+    let ok = host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-' || (ipv6 && b == b':'));
     if !ok {
         return Err(invalid("host may only contain letters, digits, '.', '-' (and ':' in an IPv6 address)"));
     }

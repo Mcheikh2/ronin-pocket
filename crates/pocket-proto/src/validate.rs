@@ -50,8 +50,7 @@ pub fn version(field: &str, value: &str) -> Result<(), InvalidInput> {
 /// Unicode bidirectional embedding, override and isolate controls (U+202A..U+202E, U+2066..U+2069)
 /// plus the implicit marks U+200E, U+200F and U+061C.
 pub fn is_forbidden_char(c: char) -> bool {
-    c.is_control()
-        || matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}' | '\u{061C}')
+    c.is_control() || matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}' | '\u{061C}')
 }
 
 /// Free text such as a deploy message: at most `max` characters, no forbidden characters.
@@ -60,10 +59,7 @@ pub fn text(field: &str, value: &str, max: usize) -> Result<(), InvalidInput> {
         return Err(InvalidInput(format!("{field} must be at most {max} characters")));
     }
     if let Some(bad) = value.chars().find(|c| is_forbidden_char(*c)) {
-        return Err(InvalidInput(format!(
-            "{field} contains a control or bidirectional character (U+{:04X})",
-            bad as u32
-        )));
+        return Err(InvalidInput(format!("{field} contains a control or bidirectional character (U+{:04X})", bad as u32)));
     }
     Ok(())
 }

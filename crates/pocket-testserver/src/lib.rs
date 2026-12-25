@@ -141,11 +141,7 @@ fn script(shared: &Shared, command: &str) -> Script {
         }
         return Script::Output { stdout: String::new(), stderr: "sh: pocket-agent: not found\n".into(), code: 127 };
     }
-    Script::Output {
-        stdout: String::new(),
-        stderr: "ronin-pocket test server: this command is not in the script\n".into(),
-        code: 127,
-    }
+    Script::Output { stdout: String::new(), stderr: "ronin-pocket test server: this command is not in the script\n".into(), code: 127 }
 }
 
 impl server::Handler for Connection {
@@ -170,7 +166,12 @@ impl server::Handler for Connection {
         }
     }
 
-    async fn channel_open_session(&mut self, _channel: Channel<Msg>, reply: ChannelOpenHandle, _session: &mut Session) -> Result<(), Self::Error> {
+    async fn channel_open_session(
+        &mut self,
+        _channel: Channel<Msg>,
+        reply: ChannelOpenHandle,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
         reply.accept().await;
         Ok(())
     }
@@ -293,9 +294,7 @@ pub async fn start(config: TestServerConfig) -> std::io::Result<RunningTestServe
     let listener = TcpListener::bind(config.listen).await?;
     let addr = listener.local_addr()?;
     let counters = Arc::new(Counters::default());
-    let mut server = ScriptServer {
-        shared: Arc::new(Shared { config, health_reads: AtomicU64::new(0), counters: counters.clone() }),
-    };
+    let mut server = ScriptServer { shared: Arc::new(Shared { config, health_reads: AtomicU64::new(0), counters: counters.clone() }) };
     // The running server borrows the listener and the server value, so both live in the task.
     let (handle_tx, handle_rx) = tokio::sync::oneshot::channel();
     let task = tokio::spawn(async move {

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pocket_proto::http::{self, Limits, Request};
-use pocket_proto::{AgentInfo, API_VERSION, ApiError, DeployInput, DeployList, Health, LogSourceInfo, ServiceStatus, Snapshot, now_ms};
+use pocket_proto::{API_VERSION, AgentInfo, ApiError, DeployInput, DeployList, Health, LogSourceInfo, ServiceStatus, Snapshot, now_ms};
 use serde::Serialize;
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
@@ -203,7 +203,9 @@ pub async fn route(state: &State, req: &Request) -> (u16, Vec<u8>) {
             match read {
                 Ok(Ok(chunk)) => json(200, &chunk),
                 Ok(Err(logs::LogError::BadCursor)) => error(400, "invalid cursor"),
-                Ok(Err(logs::LogError::Io(e))) if e.kind() == std::io::ErrorKind::NotFound => error(404, "the log file does not exist (yet)"),
+                Ok(Err(logs::LogError::Io(e))) if e.kind() == std::io::ErrorKind::NotFound => {
+                    error(404, "the log file does not exist (yet)")
+                }
                 Ok(Err(logs::LogError::Io(_))) => error(500, "cannot read the log file"),
                 Err(_) => error(500, "log reader failed"),
             }

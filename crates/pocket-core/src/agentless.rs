@@ -211,7 +211,11 @@ pub fn parse_systemctl(units: &[String], output: &str, checked_at: i64) -> Vec<S
                 "inactive" | "failed" | "deactivating" => ServiceState::Down,
                 _ => ServiceState::Unknown,
             };
-            let detail = if answer.is_empty() { "no answer".to_string() } else { pocket_proto::validate::make_visible(answer).chars().take(40).collect() };
+            let detail = if answer.is_empty() {
+                "no answer".to_string()
+            } else {
+                pocket_proto::validate::make_visible(answer).chars().take(40).collect()
+            };
             ServiceStatus {
                 name: unit.trim_end_matches(".service").to_string(),
                 kind: ServiceKind::Systemd,

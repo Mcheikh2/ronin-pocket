@@ -80,7 +80,8 @@ const suites = [];
 {
   const tsc = path.join(ROOT, "node_modules", "typescript", "bin", "tsc");
   const r = await run("types", process.execPath, [tsc, "--noEmit"]);
-  suites.push({ name: "Frontend types (tsc --noEmit)", ran: true, ok: r.code === 0, passed: r.code === 0 ? 1 : 0, failed: r.code === 0 ? 0 : 1, secs: r.secs, detail: r.code === 0 ? ["  no type errors"] : r.out.split(/\r?\n/).slice(0, 20).map((l) => `  ${l}`) });
+  // A check, not a test: it passes or fails but adds nothing to the test counts.
+  suites.push({ name: "Frontend types (tsc --noEmit)", check: true, ran: true, ok: r.code === 0, passed: 0, failed: 0, secs: r.secs, detail: r.code === 0 ? ["  no type errors"] : r.out.split(/\r?\n/).slice(0, 20).map((l) => `  ${l}`) });
 }
 
 // 4. UI end-to-end
@@ -142,7 +143,7 @@ const text = [
   `Machine: ${os.type()} ${os.release()}, ${os.cpus()[0]?.model.trim()}, ${os.cpus().length} logical CPUs, Node ${process.version}`,
   `Command: node scripts/test-all.mjs${args.length ? " " + args.join(" ") : ""}`,
   "",
-  ...suites.flatMap((s) => [`${s.ok ? "PASS" : s.ran ? "FAIL" : "NOT RUN"}  ${s.name}: ${s.passed} passed, ${s.failed} failed (${s.secs} s)`, ...s.detail, ""]),
+  ...suites.flatMap((s) => [`${s.ok ? "PASS" : s.ran ? "FAIL" : "NOT RUN"}  ${s.name}${s.check ? "" : `: ${s.passed} passed, ${s.failed} failed`} (${s.secs} s)`, ...s.detail, ""]),
   `Total: ${total.passed} passed, ${total.failed} failed${allRan ? "" : " (some suites not run)"}`,
   `Result: ${green ? "GREEN" : "NOT GREEN"}`,
   "",

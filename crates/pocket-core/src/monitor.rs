@@ -33,10 +33,7 @@ pub struct ServerReport {
 }
 
 async fn agentless_health(session: &SshSession) -> Result<Health, String> {
-    let out = session
-        .exec(agentless::HEALTH_SCRIPT, EXEC_LIMIT, EXEC_TIMEOUT)
-        .await
-        .map_err(|e| format!("health commands: {e}"))?;
+    let out = session.exec(agentless::HEALTH_SCRIPT, EXEC_LIMIT, EXEC_TIMEOUT).await.map_err(|e| format!("health commands: {e}"))?;
     agentless::parse_health(&out.stdout_text(), now_ms()).map_err(|e| e.to_string())
 }
 
@@ -222,7 +219,8 @@ async fn follow_agent(
                 }
                 if chunk.skipped_bytes > 0 {
                     let kib = chunk.skipped_bytes.div_ceil(1024);
-                    let _ = sink.send(TailEvent::Notice { text: format!("{kib} KiB of log skipped (it grew faster than it was read)") }).await;
+                    let _ =
+                        sink.send(TailEvent::Notice { text: format!("{kib} KiB of log skipped (it grew faster than it was read)") }).await;
                 }
                 cursor = Some(chunk.cursor);
                 let lines: Vec<LogLine> = chunk

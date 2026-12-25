@@ -2,6 +2,8 @@
 //! an SSH direct-tcpip tunnel of the scripted test server (the way the app reaches it).
 //! Ports: agent 47264, test server 47265, a listener for a TCP check 47268, nothing on 47269.
 
+#![allow(clippy::result_large_err)] // pocket-core's SshError holds host keys on purpose
+
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -31,7 +33,8 @@ fn scratch() -> PathBuf {
 
 fn write_config(dir: &Path, listen: &str) -> PathBuf {
     let log = dir.join("app.log");
-    std::fs::write(&log, "2026-12-25T10:00:00Z INFO boot\n2026-12-25T10:00:01Z WARN cache cold\n2026-12-25T10:00:02Z ERROR db refused\n").unwrap();
+    std::fs::write(&log, "2026-12-25T10:00:00Z INFO boot\n2026-12-25T10:00:01Z WARN cache cold\n2026-12-25T10:00:02Z ERROR db refused\n")
+        .unwrap();
     let text = format!(
         r#"listen = "{listen}"
 label = "local test agent"
@@ -80,7 +83,12 @@ impl Drop for Agent {
 }
 
 fn start_agent(config: &Path) -> Agent {
-    let mut child = Command::new(BIN).args(["serve", "--config", config.to_str().unwrap()]).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().unwrap();
+    let mut child = Command::new(BIN)
+        .args(["serve", "--config", config.to_str().unwrap()])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .unwrap();
     let stdout = child.stdout.take().unwrap();
     let mut reader = BufReader::new(stdout);
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -193,13 +201,24 @@ async fn agent_end_to_end() {
     let chunk: LogChunk = agent_client::decode(&call("GET", "/v1/logs/app?lines=2", &token, None).await.unwrap()).unwrap();
     assert_eq!(chunk.lines.len(), 2);
     assert_eq!(chunk.lines[1].level, Some(pocket_core::proto::LogLevel::Error));
-    std::fs::OpenOptions::new().append(true).open(dir.join("app.log")).unwrap().write_all(b"2026-12-25T10:00:03Z INFO recovered\n").unwrap();
-    let next: LogChunk = agent_client::decode(&call("GET", &agent_client::logs_target("app", 50, Some(&chunk.cursor)), &token, None).await.unwrap()).unwrap();
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(dir.join("app.log"))
+        .unwrap()
+        .write_all(b"2026-12-25T10:00:03Z INFO recovered\n")
+        .unwrap();
+    let next: LogChunk =
+        agent_client::decode(&call("GET", &agent_client::logs_target("app", 50, Some(&chunk.cursor)), &token, None).await.unwrap())
+            .unwrap();
     assert_eq!(next.lines.len(), 1);
     assert!(next.lines[0].text.ends_with("recovered"));
 
     // Refusals: traversal, unknown names and routes, wrong methods, bad bodies, bad cursors.
-    assert!(raw(format!("GET /v1/logs/..%2F..%2Fetc%2Fpasswd HTTP/1.1\r\nAuthorization: Bearer {token}\r\n\r\n").as_bytes()).await.starts_with("HTTP/1.1 400"));
+    assert!(
+        raw(format!("GET /v1/logs/..%2F..%2Fetc%2Fpasswd HTTP/1.1\r\nAuthorization: Bearer {token}\r\n\r\n").as_bytes())
+            .await
+            .starts_with("HTTP/1.1 400")
+    );
     assert!(matches!(call("GET", "/v1/logs/nope", &token, None).await, Err(AgentError::NotFound(_))));
     assert!(matches!(call("GET", "/v1/shell", &token, None).await, Err(AgentError::NotFound(_))));
     assert!(matches!(call("DELETE", "/v1/deploys", &token, None).await, Err(AgentError::Status(405, _))));
@@ -282,7 +301,12 @@ async fn agent_end_to_end() {
         while let Ok(Some(TailEvent::Lines { lines })) = tokio::time::timeout_at(deadline, rx.recv()).await {
             got.extend(lines.into_iter().map(|l| l.text));
             if !appended {
-                std::fs::OpenOptions::new().append(true).open(&log_path).unwrap().write_all(b"2026-12-25T10:00:09Z INFO live line\n").unwrap();
+                std::fs::OpenOptions::new()
+                    .append(true)
+                    .open(&log_path)
+                    .unwrap()
+                    .write_all(b"2026-12-25T10:00:09Z INFO live line\n")
+                    .unwrap();
                 appended = true;
             } else if got.iter().any(|l| l.ends_with("live line")) {
                 break;

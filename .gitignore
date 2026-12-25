@@ -12,3 +12,4 @@
 *.vault
 *.pem
 .env
+/release/

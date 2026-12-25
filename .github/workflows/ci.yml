@@ -1,0 +1,88 @@
+# Continuous integration for Ronin Pocket.
+#
+# Written for GitHub Actions and NEVER RUN: the repository has no remote yet. Every command below was
+# run locally on Windows 11 (see tests/last-run.txt), but not on a hosted runner, so expect to adjust
+# details such as runner images, caching or timeouts on the first run. The Linux job builds and tests
+# only the crates without a webview; it has not been run anywhere.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Windows - format, lint, all tests, UI end-to-end
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: npm ci
+
+      - name: Rust formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Build the app, the agent and the test server (release)
+        run: |
+          npm run build:app
+          npm run build:tools
+
+      # Rust tests, frontend unit tests, type check and the UI end-to-end test (WebView2 is part of
+      # the Windows runner image). Writes tests/last-run.txt.
+      - name: All tests
+        run: node scripts/test-all.mjs --profile release
+
+      - name: Keep the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: |
+            tests/last-run.txt
+            tests/.tmp/ui-e2e-result.json
+            tests/.tmp/e2e-failures/
+          if-no-files-found: ignore
+
+  linux-agent:
+    name: Linux - agent, core and test server
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests without the app crate (no webview needed)
+        run: cargo test -p pocket-proto -p pocket-core -p pocket-agent -p pocket-testserver
+      - name: Release build of the agent
+        run: cargo build --release -p pocket-agent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-agent-linux-x64
+          path: target/release/pocket-agent

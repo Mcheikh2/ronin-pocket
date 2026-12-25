@@ -1,0 +1,38 @@
+# systemd unit for pocket-agent: an example, not tested from this repository (the Linux build of
+# the agent has not been made here yet). Copy to /etc/systemd/system/pocket-agent.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now pocket-agent
+#
+# It runs the agent as the user you log in with from Ronin Pocket ("deploy" here), because the
+# app enrols by running `pocket-agent token` over SSH as that user, and deploy scripts run
+# `pocket-agent notify deploy` as that user too. Both read the token file, which must stay mode 600.
+
+[Unit]
+Description=Ronin Pocket agent (status API on loopback, reached through SSH)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=deploy
+Group=deploy
+ExecStart=/usr/local/bin/pocket-agent serve --config /etc/ronin-pocket/agent.toml
+Restart=on-failure
+RestartSec=5
+
+# Hardening. The agent needs to read /proc, the configured log files and the systemd bus
+# (for systemctl is-active), write its data_dir, and connect to the targets of its checks.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/ronin-pocket
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

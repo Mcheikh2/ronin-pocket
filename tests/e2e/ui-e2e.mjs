@@ -231,6 +231,11 @@ async function run1() {
     await page.click('[data-test="lock-now"]');
     await page.waitForSelector('[data-test="vault-lamp"]');
     check(!(await page.isVisible('[data-test="tab-servers"]')), "tabs still shown while locked");
+    await page.click('[data-key="9"]');
+    await page.click('[data-key="9"]');
+    check((await page.textContent('[data-test="pin-count"]')).trim() === "2 digits entered", "the number of digits typed is not announced");
+    await page.click('[data-key="del"]');
+    await page.click('[data-key="del"]');
     await f.pressPin(page, "999999");
     await f.until(page, () => document.querySelector('[data-test="vault-lamp"]').textContent.includes("WRONG PIN"));
     check((await f.lampText(page)).includes("4 BEFORE A WAIT"), `lamp says ${await f.lampText(page)}`);

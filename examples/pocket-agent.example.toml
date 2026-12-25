@@ -1,0 +1,71 @@
+# pocket-agent configuration: an example for a Linux server.
+#
+# Copy it to /etc/ronin-pocket/agent.toml (the path `pocket-agent token` and Ronin Pocket's
+# ENROL AGENT button use when no --config is given) and edit the services, logs and projects.
+# `pocket-agent init --dir /etc/ronin-pocket` writes a smaller starter file and the token.
+#
+# Relative paths are relative to this file. This file is checked by a unit test
+# (crates/pocket-agent/src/config.rs, the_example_config_parses), so it stays valid.
+
+# The agent refuses any address that is not loopback. Ronin Pocket reaches it through an SSH
+# direct-tcpip channel of the connection it already pinned and logged in with.
+listen = "127.0.0.1:47261"
+
+# Shown in the app next to the agent's version (up to 40 printable characters).
+label = "web-01 production"
+
+# Reported instead of the machine's own host name, when set.
+# hostname = "web-01"
+
+# Made by `pocket-agent init`. Keep it readable by the agent's user only (chmod 600).
+token_file = "token"
+
+# The deploy journal and the spool for events recorded while the agent was down.
+data_dir = "/var/lib/ronin-pocket"
+
+sample_interval_secs = 5     # CPU, memory, disks: 1 to 3600
+history_samples = 360        # readings kept for the chart: 10 to 10000 (360 x 5 s = 30 minutes)
+check_interval_secs = 15     # service checks: 5 to 3600
+
+# Services: tcp (host:port accepts a connection), http (http:// URL answers 2xx or 3xx; no TLS),
+# process (a process with this name runs), systemd (`systemctl is-active` says active).
+[[service]]
+name = "nginx"
+kind = "systemd"
+target = "nginx.service"
+
+[[service]]
+name = "api"
+kind = "http"
+target = "http://127.0.0.1:8080/healthz"
+
+[[service]]
+name = "postgres"
+kind = "tcp"
+target = "127.0.0.1:5432"
+
+[[service]]
+name = "worker"
+kind = "process"
+target = "billing-worker"
+
+# Logs the app may read, by name only: the app can never ask for another path.
+[[log]]
+name = "api"
+path = "/var/log/shop-api/app.log"
+
+[[log]]
+name = "nginx-errors"
+path = "/var/log/nginx/error.log"
+
+# Projects tie deploy events (`pocket-agent notify deploy --project ...`) to services and logs.
+[[project]]
+name = "shop-api"
+environment = "production"
+services = ["nginx", "api", "postgres"]
+logs = ["api", "nginx-errors"]
+
+[[project]]
+name = "billing-worker"
+environment = "production"
+services = ["worker"]

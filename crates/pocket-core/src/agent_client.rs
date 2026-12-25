@@ -56,9 +56,8 @@ where
         401 => Err(AgentError::Unauthorized),
         404 => Err(AgentError::NotFound(target.split('?').next().unwrap_or(target).to_string())),
         status => {
-            let msg = serde_json::from_slice::<pocket_proto::ApiError>(&response.body)
-                .map(|e| e.error)
-                .unwrap_or_else(|_| "no details".into());
+            let msg =
+                serde_json::from_slice::<pocket_proto::ApiError>(&response.body).map(|e| e.error).unwrap_or_else(|_| "no details".into());
             Err(AgentError::Status(status, pocket_proto::validate::make_visible(&msg).chars().take(200).collect()))
         }
     }

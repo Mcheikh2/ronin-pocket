@@ -37,7 +37,11 @@ fn io_reason(e: &std::io::Error) -> String {
 async fn tcp(target: &str) -> Outcome {
     let started = Instant::now();
     match tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(target)).await {
-        Ok(Ok(_)) => Outcome { state: ServiceState::Up, detail: "accepting connections".into(), latency_ms: Some(started.elapsed().as_millis() as u32) },
+        Ok(Ok(_)) => Outcome {
+            state: ServiceState::Up,
+            detail: "accepting connections".into(),
+            latency_ms: Some(started.elapsed().as_millis() as u32),
+        },
         Ok(Err(e)) => down(io_reason(&e)),
         Err(_) => down("timed out"),
     }
@@ -97,7 +101,9 @@ async fn systemd(unit: &str) -> Outcome {
     let child = tokio::process::Command::new("systemctl").args(["is-active", "--", unit]).kill_on_drop(true).output();
     match tokio::time::timeout(Duration::from_secs(3), child).await {
         Err(_) => Outcome { state: ServiceState::Unknown, detail: "systemctl timed out".into(), latency_ms: None },
-        Ok(Err(e)) => Outcome { state: ServiceState::Unknown, detail: format!("cannot run systemctl: {}", io_reason(&e)), latency_ms: None },
+        Ok(Err(e)) => {
+            Outcome { state: ServiceState::Unknown, detail: format!("cannot run systemctl: {}", io_reason(&e)), latency_ms: None }
+        }
         Ok(Ok(out)) => {
             let answer = String::from_utf8_lossy(&out.stdout).trim().to_string();
             let state = match answer.as_str() {

@@ -92,10 +92,8 @@ fn main() {
 
 fn init(f: &HashMap<String, String>) {
     let dir = PathBuf::from(f.get("dir").cloned().unwrap_or_else(|| ".".into()));
-    let port: u16 = f
-        .get("port")
-        .map_or(Ok(pocket_proto::DEFAULT_AGENT_PORT), |p| p.parse())
-        .unwrap_or_else(|_| fail(2, "--port must be a number"));
+    let port: u16 =
+        f.get("port").map_or(Ok(pocket_proto::DEFAULT_AGENT_PORT), |p| p.parse()).unwrap_or_else(|_| fail(2, "--port must be a number"));
     let label = f.get("label").cloned().unwrap_or_else(|| "server".into());
     if pocket_proto::validate::text("label", &label, 40).is_err() || label.contains('"') || label.contains('\\') {
         fail(2, "--label must be up to 40 printable characters without quotes or backslashes");
@@ -133,7 +131,8 @@ fn check(config: Config) {
 
 fn serve(config: Config) {
     let token = token::load(&config.token_file).unwrap_or_else(|e| fail(2, format!("{e}\nrun 'pocket-agent init' to create one")));
-    let journal = deploys::Journal::open(&config.data_dir).unwrap_or_else(|e| fail(1, format!("cannot open {}: {e}", config.data_dir.display())));
+    let journal =
+        deploys::Journal::open(&config.data_dir).unwrap_or_else(|e| fail(1, format!("cannot open {}: {e}", config.data_dir.display())));
     for w in &journal.warnings {
         eprintln!("pocket-agent: {w}");
     }
@@ -202,11 +201,9 @@ fn notify(f: &HashMap<String, String>) {
         Ok(Err(_)) | Err(_) => {
             let entry = deploys::SpoolEntry { at: now_ms(), input };
             match deploys::write_spool(&config.data_dir, &entry) {
-                Ok(path) => println!(
-                    "the agent is not reachable at {}; queued {} (recorded when the agent runs)",
-                    config.listen,
-                    path.display()
-                ),
+                Ok(path) => {
+                    println!("the agent is not reachable at {}; queued {} (recorded when the agent runs)", config.listen, path.display())
+                }
                 Err(e) => fail(1, format!("the agent is not reachable and the spool cannot be written: {e}")),
             }
         }

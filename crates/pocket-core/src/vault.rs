@@ -30,7 +30,7 @@ use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use zeroize::Zeroizing;
 
-use crate::store::{VaultData, SCHEMA_VERSION};
+use crate::store::{SCHEMA_VERSION, VaultData};
 
 pub const MAGIC: &[u8; 8] = b"RPVAULT\0";
 pub const FORMAT_VERSION: u16 = 1;
@@ -119,13 +119,10 @@ pub fn check_pin(pin: &str) -> Result<(), VaultError> {
 }
 
 fn derive_key(pin: &str, salt: &[u8], params: KdfParams) -> Result<Zeroizing<[u8; 32]>, VaultError> {
-    let p = Params::new(params.m_cost_kib, params.t_cost, params.p_cost, Some(32))
-        .map_err(|_| VaultError::UnsupportedKdf(params))?;
+    let p = Params::new(params.m_cost_kib, params.t_cost, params.p_cost, Some(32)).map_err(|_| VaultError::UnsupportedKdf(params))?;
     let argon = Argon2::new(Algorithm::Argon2id, Version::V0x13, p);
     let mut key = Zeroizing::new([0u8; 32]);
-    argon
-        .hash_password_into(pin.as_bytes(), salt, key.as_mut())
-        .map_err(|_| VaultError::UnsupportedKdf(params))?;
+    argon.hash_password_into(pin.as_bytes(), salt, key.as_mut()).map_err(|_| VaultError::UnsupportedKdf(params))?;
     Ok(key)
 }
 
@@ -183,7 +180,7 @@ fn parse(bytes: &[u8], allow_weak: bool) -> Result<Parsed<'_>, VaultError> {
     let params = KdfParams { m_cost_kib: u32_at(bytes, 12), t_cost: u32_at(bytes, 16), p_cost: u32_at(bytes, 20) };
     params.check(allow_weak)?;
     let ct_len = u32_at(bytes, 64) as usize;
-    if ct_len < 16 || ct_len > MAX_PLAINTEXT + 16 {
+    if !(16..=MAX_PLAINTEXT + 16).contains(&ct_len) {
         return Err(VaultError::Damaged("impossible ciphertext length".into()));
     }
     if bytes.len() != HEADER_LEN + ct_len {
@@ -248,12 +245,10 @@ impl UnlockedVault {
         let cipher = new_cipher(&key);
         let nonce = XNonce::from(parsed.nonce);
         let plaintext = Zeroizing::new(
-            cipher
-                .decrypt(&nonce, Payload { msg: parsed.ciphertext, aad: parsed.aad })
-                .map_err(|_| VaultError::WrongPinOrTampered)?,
+            cipher.decrypt(&nonce, Payload { msg: parsed.ciphertext, aad: parsed.aad }).map_err(|_| VaultError::WrongPinOrTampered)?,
         );
-        let data: VaultData = serde_json::from_slice(&plaintext)
-            .map_err(|e| VaultError::Damaged(format!("the decrypted contents are not valid: {e}")))?;
+        let data: VaultData =
+            serde_json::from_slice(&plaintext).map_err(|e| VaultError::Damaged(format!("the decrypted contents are not valid: {e}")))?;
         if data.schema > SCHEMA_VERSION {
             return Err(VaultError::NewerVersion(data.schema));
         }
@@ -438,9 +433,7 @@ mod tests {
         rand::fill(&mut nonce);
         let body = br#"{"schema":"one","servers":7}"#;
         let head = header(TEST_KDF, &v.salt, &nonce, (body.len() + 16) as u32);
-        let ct = new_cipher(&v.key)
-            .encrypt(&XNonce::from(nonce), Payload { msg: body, aad: &head })
-            .unwrap();
+        let ct = new_cipher(&v.key).encrypt(&XNonce::from(nonce), Payload { msg: body, aad: &head }).unwrap();
         let mut out = head.to_vec();
         out.extend_from_slice(&ct);
         fs::write(&path, &out).unwrap();
@@ -481,10 +474,7 @@ mod tests {
     fn create_refuses_to_overwrite() {
         let path = scratch("overwrite");
         UnlockedVault::create_with_params(&path, "482915", sample(), TEST_KDF).unwrap();
-        assert!(matches!(
-            UnlockedVault::create_with_params(&path, "482915", sample(), TEST_KDF),
-            Err(VaultError::AlreadyExists)
-        ));
+        assert!(matches!(UnlockedVault::create_with_params(&path, "482915", sample(), TEST_KDF), Err(VaultError::AlreadyExists)));
     }
 
     #[test]

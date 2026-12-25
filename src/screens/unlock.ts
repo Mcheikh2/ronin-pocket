@@ -108,6 +108,7 @@ function press(ctx: Ctx, key: string): void {
 }
 
 let dotsEl: HTMLElement | null = null;
+let countEl: HTMLElement | null = null;
 let lampEl: HTMLElement | null = null;
 let lampTextEl: HTMLElement | null = null;
 let lampValue: () => [string, string] = () => ["", "off"];
@@ -117,6 +118,11 @@ function paint(): void {
   if (dotsEl) {
     const slots = Math.max(6, s.entered.length);
     dotsEl.replaceChildren(...Array.from({ length: slots }, (_, i) => h("span", { class: i < s.entered.length ? "set" : "" }, i < s.entered.length ? "*" : "")));
+  }
+  if (countEl) {
+    // Screen readers hear how many digits are in, never which.
+    const n = s.entered.length;
+    countEl.textContent = n === 0 ? "" : `${n} ${n === 1 ? "digit" : "digits"} entered`;
   }
   if (lampEl && lampTextEl) {
     const [text, tone] = lampValue();
@@ -162,6 +168,8 @@ export function renderUnlock(ctx: Ctx): HTMLElement {
   const [shown, lampTone] = lampValue();
   const dots = h("div", { class: "pin-dots", "aria-hidden": "true", "data-test": "pin-dots" });
   dotsEl = dots;
+  const count = h("span", { class: "sr-only", role: "status", "aria-live": "polite", "data-test": "pin-count" });
+  countEl = count;
   const disabled = s.busy || waiting > 0;
   const keypad = h(
     "div",
@@ -211,7 +219,7 @@ export function renderUnlock(ctx: Ctx): HTMLElement {
       h("span", { class: "label" }, creating ? "NEW VAULT" : "VAULT"),
       (lampTextEl = h("span", { class: "value" }, shown)),
     )),
-    s.passphrase ? pass : [dots, keypad],
+    s.passphrase ? pass : [dots, count, keypad],
     h(
       "button",
       {
