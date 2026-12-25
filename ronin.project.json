@@ -76,7 +76,7 @@
     "ran": true,
     "ok": true,
     "command": "node scripts/release.mjs --out ../../builds/ronin-pocket, then node scripts/smoke-release.mjs ../../builds/ronin-pocket",
-    "artifact": "builds/ronin-pocket/ronin-pocket-0.1.1-windows-x64.zip (version 0.1.1, built from commit d5c4613; BUILD.txt, SHA256SUMS.txt and SMOKE-TEST.txt beside it)",
+    "artifact": "builds/ronin-pocket/ronin-pocket-0.1.1-windows-x64.zip (version 0.1.1, built from commit e114358; BUILD.txt, SHA256SUMS.txt and SMOKE-TEST.txt beside it)",
     "date": "2026-12-26"
   },
   "tests": {
@@ -114,8 +114,8 @@
     { "metric": "Log line to screen", "value": "median 660 ms, max 1210 ms over 10 lines", "method": "a line appended to the agent's log until it appears in the LOGS pane, after a random pause; the app polls the agent every 1.5 s", "date": "2026-12-25" },
     { "metric": "pocket-agent memory (Windows build)", "value": "14.9 MiB working set (6.4 MiB private) after 33 s; 15.1 MiB after the throughput test", "method": "Win32_Process; the agent sampling once a second with 2 service checks, 1 log, 1 project", "date": "2026-12-25" },
     { "metric": "pocket-agent /v1/snapshot throughput", "value": "1500 req/s sequential (p50 0.58 ms, p95 1.16 ms); 2057 req/s with 8 in parallel (p95 5.49 ms)", "method": "Node over loopback, a new TCP connection per request, 3292-byte response", "date": "2026-12-25" },
-    { "metric": "Binary sizes", "value": "0.1.1: ronin-pocket-0.1.1-windows-x64.zip 4,743,116 bytes holding ronin-pocket.exe 12,021,760 bytes (11.5 MiB) and pocket-agent.exe 1,827,328 bytes (1.7 MiB); 0.1.0 after the review: 12,024,320 and 1,823,744 bytes", "method": "release profile, symbols stripped; file sizes from the zip listing (the other figures above are the builder's of 0.1.0, re-measured by the review at bfb89cf, not measured again for 0.1.1)", "date": "2026-12-26" },
-    { "metric": "Most expensive unlock try a crafted vault can cause", "value": "0.1.1: 1,122 ms and a peak of 282.9 MiB working set (256 MiB, 8 passes, 4 lanes, the new ceiling); 0.1.0: 9,506 ms and 1,050.8 MiB (1 GiB, 16 passes, 8 lanes), which 0.1.1 refuses with a 27.1 MiB peak", "method": "tests/review/vault-cases.mjs on the shipped app: time of the vault_unlock call in the page; PeakWorkingSetSize of the app process from Win32_Process", "date": "2026-12-26" },
+    { "metric": "Binary sizes", "value": "0.1.1: ronin-pocket-0.1.1-windows-x64.zip 4,743,200 bytes holding ronin-pocket.exe 12,021,760 bytes (11.5 MiB) and pocket-agent.exe 1,827,328 bytes (1.7 MiB); 0.1.0 after the review: 12,024,320 and 1,823,744 bytes", "method": "release profile, symbols stripped; file sizes from the zip listing (the other figures above are the builder's of 0.1.0, re-measured by the review at bfb89cf, not measured again for 0.1.1)", "date": "2026-12-26" },
+    { "metric": "Most expensive unlock try a crafted vault can cause", "value": "0.1.1: 1,110 ms and a peak of 282.8 MiB working set (256 MiB, 8 passes, 4 lanes, the new ceiling); 0.1.0: 9,506 ms and 1,050.8 MiB (1 GiB, 16 passes, 8 lanes), which 0.1.1 refuses with a 27.1 MiB peak", "method": "tests/review/vault-cases.mjs on the shipped app: time of the vault_unlock call in the page; PeakWorkingSetSize of the app process from Win32_Process", "date": "2026-12-26" },
     { "metric": "Folders a Rust test run leaves outside the repository", "value": "0 (25 folders, 786 KB, per run before wave 3)", "method": "cargo test --workspace with TMP pointed at an empty folder, then a count of what is left", "date": "2026-12-26" },
     { "metric": "pocket-agent accept attempts in 300 ms when every accept fails", "value": "3 (26,955 before wave 3)", "method": "server::tests::a_failing_accept_is_retried_after_a_pause_not_in_a_tight_loop, a listener whose accept always fails", "date": "2026-12-26" }
   ],
