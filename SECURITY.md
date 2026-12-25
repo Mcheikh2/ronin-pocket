@@ -168,6 +168,10 @@ Test names are Rust tests (`cargo test --workspace`) unless marked UI e2e (`test
   other servers through the app or make the app run anything.
 * **Anyone who can read the agent's token on the server** can read the status API and record deploy
   events. Keep the token file mode 600 and run the agent as the login user only.
+* **Other local users on the server** can open the agent's 32 connection slots again and again (each
+  is cut after 5 s) and so keep the app from reaching it. They cannot read anything without the token.
+  (Seen in the review's `tests/review/agent-probe.mjs`: the 33rd connection is reset at once, and the
+  agent answers again as soon as slots are free.)
 * **Malware or a debugger on the device.** It can read process memory while the vault is unlocked, the
   webview's copy of what is on screen, or the PIN as you type it. In particular, anyone who can set
   environment variables for your account can open the webview to debugging
@@ -178,7 +182,8 @@ Test names are Rust tests (`cargo test --workspace`) unless marked UI e2e (`test
   SSH or is pasted), non-secret data such as server names is not wiped, and strings the interface
   displayed or the PIN typed into the webview stay in the webview's memory until garbage collection.
 * **Supply chain.** Dependencies come from crates.io and npm, pinned by `Cargo.lock` and
-  `package-lock.json`. No dependency audit (`cargo audit`, `npm audit`) has been run for this version.
+  `package-lock.json`. `npm audit` reported 0 vulnerabilities on 2026-12-25 (independent review);
+  `cargo audit` has not been run for this version.
 * **Unsigned binaries.** The Windows executables are not code-signed; check them against
   `SHA256SUMS.txt` from the release folder.
 

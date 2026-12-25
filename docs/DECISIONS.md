@@ -128,3 +128,30 @@ release build; the screenshot script refuses to save a layout that does not fill
 
 **T5. The release contains the app and the agent, not the test server.** The Windows agent is included for
 trying it locally; servers need a Linux build, which has not been made here yet.
+
+## Independent review (2026-12-25)
+
+Decisions taken while verifying and repairing the build; the full record is in
+[VERIFICATION.md](../VERIFICATION.md).
+
+**R1. Agent text is cleaned in the client, once.** `agent_client::read_snapshot`, `read_deploys` and
+`read_log_sources` decode, check sizes and make every text field visible and clipped before anything
+else sees it, so the monitor, the app state and the interface cannot forget to. The agent's own input
+rules stay, but the app no longer relies on them: a modified agent is exactly the case the threat model
+names. Lengths follow the agent's rules (names and versions 64, messages 500, host names 120).
+
+**R2. Log names that are not plain names are dropped, not shown.** They travel back to the agent in a
+request path, so making them visible would still send odd names back; a real agent never offers one.
+
+**R3. CHANGE PIN shares the unlock throttle.** One counter for every place a PIN is tried, kept on disk
+as before. A wrong old PIN is recorded as a failure; the right one clears the count.
+
+**R4. Agent tokens become `Zeroizing<String>`.** The vault format does not change (it serializes as the
+plain string). Debug output of a server entry shows "(hidden)" instead of the token.
+
+**R5. The review's UI checks stay outside `npm test`.** `tests/review/` needs two builds or the studio's
+window-capture tool for its pictures; the logic is covered in `cargo test`
+(`hostile_agent_text_is_made_visible_and_clipped`), and the scripts can be run by hand.
+
+**R6. No `cargo audit`.** It is not installed on the build machine and installing tools was out of
+bounds for the review; `npm audit` was run (0 vulnerabilities). The Rust dependency audit stays open.

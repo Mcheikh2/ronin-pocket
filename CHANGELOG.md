@@ -6,6 +6,27 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Every text pocket-agent sends (snapshot fields, deploy events, log names, decoding errors) is now
+  made visible and clipped, not only log lines: a modified agent could reorder neighbouring text with
+  U+202E (version 1.4.2 displayed as "2.4.1"). Log names that are not plain names are dropped.
+- A wrong old PIN in CHANGE PIN counts against the unlock throttle.
+- Agent tokens are zeroized when dropped and hidden from debug output.
+- The agentless parsers saturate on numbers near 2^64 instead of overflowing, and make `df` mount
+  and device names visible.
+
+### Fixed
+
+- The VAULT UNREADABLE screen gives refused key-derivation settings as plain numbers, not a Rust
+  struct.
+- THIRD_PARTY_NOTICES.md lists the B612 font packages as bundled into the app.
+
+### Added
+
+- `tests/review/`: the independent review's checks (a hostile fake agent, damaged vault files,
+  outside probes of the agent) and three review captures in `docs/screenshots/`.
+
 ## [0.1.0] - 2026-12-25
 
 First version. Not published; built and tested on Windows only. The app has not run on a phone yet.
