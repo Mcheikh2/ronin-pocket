@@ -1,0 +1,63 @@
+Ronin Pocket - last full test run
+Date: 2026-12-25T17:52:44.321Z
+Commit: 63a0dbc4453cb7136ed733026df655945a291aa5
+Machine: Windows_NT 10.0.26300, AMD Ryzen 9 7900X 12-Core Processor, 24 logical CPUs, Node v24.21.0
+Command: node scripts/test-all.mjs --profile release
+
+PASS  Rust (cargo test --workspace): 108 passed, 0 failed (22.1 s)
+  src\main.rs (pocket_agent): 27 passed, 0 failed, 0 ignored
+  tests\agent_e2e.rs (agent_e2e): 1 passed, 0 failed, 0 ignored
+  src\lib.rs (pocket_core): 54 passed, 0 failed, 0 ignored
+  src\lib.rs (pocket_proto): 15 passed, 0 failed, 0 ignored
+  src\lib.rs (pocket_testserver): 3 passed, 0 failed, 0 ignored
+  tests\ssh_e2e.rs (ssh_e2e): 1 passed, 0 failed, 0 ignored
+  src\lib.rs (ronin_pocket_lib): 7 passed, 0 failed, 0 ignored
+
+PASS  Frontend unit (node --test): 15 passed, 0 failed (0.2 s)
+  ✔ a healthy server is dark except the verified link
+  ✔ thresholds light amber then red
+  ✔ a failed service and a failed deploy are warnings
+  ✔ link states: changed key and lost link are warnings, first contact a caution
+  ✔ stale readings never show as normal or green
+  ✔ master lights: acknowledge, stay dark, relight on a new alert
+  ✔ bytes uses binary units with sensible digits
+  ✔ bytesOf names the unit once when both sides share it
+  ✔ percent clamps and refuses an empty total
+  ✔ duration and ago read like a cockpit clock
+  ✔ fingerprints split into groups of four after the prefix
+  ✔ addresses bracket IPv6 literals
+  ✔ log file lines parse as name=/path and report bad lines
+  ✔ a long pull from the top arms and refreshes on release
+  ✔ a short pull, a sideways drag or a drag lower in the list does nothing
+
+PASS  Frontend types (tsc --noEmit) (0.2 s)
+  no type errors
+
+PASS  UI end-to-end (release build, 390x844 and 412x915): 24 passed, 0 failed (44.1 s)
+  ok   window is phone sized
+  ok   vault: a short PIN is refused, then a PIN is set twice
+  ok   vault: make an ed25519 key; only the public half is shown
+  ok   first contact stops at the host key; fingerprint equals the test server's
+  ok   trust pins the key and logs in; agent enrolment over SSH
+  ok   agentless server: test-server health, failed unit, label shown
+  ok   unreachable server shows NO LINK
+  ok   server list: lamps, master caution and warning, acknowledge
+  ok   390x844: no page scroll, touch targets and axe on the list and a server detail
+  ok   pull to refresh refreshes every server
+  ok   deploy notifications: agent events arrive, badge, toast, mark read
+  ok   logs over the agent: backlog, live lines, levels, hostile text stays text
+  ok   logs over SSH: tail -F on the test server streams lines
+  ok   lock: secrets dropped; a wrong PIN is counted; the right one reopens
+  ok   a changed host key blocks the connection; guarded forget; re-verify
+  ok   lost link: stale readings and a NO LINK banner
+  ok   no errors in the page console
+  ok   window is 412x915 and the vault is locked
+  ok   unlock with the passphrase field
+  ok   touch targets, overflow and axe audit on every screen
+  ok   day theme keeps working contrast
+  ok   keyboard: tab order reaches the navigation and Enter activates
+  ok   auto-lock after inactivity drops back to the lock screen
+  ok   no errors in the page console
+
+Total: 147 passed, 0 failed
+Result: GREEN

@@ -36,6 +36,7 @@ const lab = makeLab("measure", { fresh: true, profile });
 let app = null;
 try {
   await lab.startAgent();
+  const agentStarted = Date.now();
   await lab.startSsh();
 
   // 1. Cold start to an interactive lock screen, three launches with a fresh vault folder each.
@@ -136,7 +137,11 @@ try {
   //    throughput over loopback (one TCP connection per request, as the agent closes each).
   const token = fs.readFileSync(lab.agentToken, "utf8").trim();
   const agentTree = processTree(lab.agent.pid);
-  out.agent_memory_mib = { working_set: Number(mib(agentTree[0]?.workingSet ?? 0)), private: Number(mib(agentTree[0]?.private ?? 0)) };
+  out.agent_memory_mib = {
+    running_secs: Math.round((Date.now() - agentStarted) / 1000),
+    working_set: Number(mib(agentTree[0]?.workingSet ?? 0)),
+    private: Number(mib(agentTree[0]?.private ?? 0)),
+  };
   const seq = [];
   const t0 = Date.now();
   for (let i = 0; i < 300; i++) seq.push((await agentRequest("/v1/snapshot", token)).ms);
@@ -201,7 +206,7 @@ not been built).
 | Refresh, agent through SSH | median ${out["refresh_pocket-demo_ms"]?.median} ms, p95 ${out["refresh_pocket-demo_ms"]?.p95} ms | 20 \`server_refresh\` calls on an open session: snapshot over a direct-tcpip channel to pocket-agent. |
 | Refresh, agentless | median ${out["refresh_fixture-web-01_ms"]?.median} ms, p95 ${out["refresh_fixture-web-01_ms"]?.p95} ms | 20 \`server_refresh\` calls: health script + systemctl over SSH exec, answered by the scripted test server (a real server's \`sleep 1\` between CPU readings is not simulated). |
 | Log line to screen | median ${out.log_line_latency_ms.median} ms, max ${Math.max(...out.log_line_latency_ms.runs)} ms over ${out.log_line_latency_ms.runs.length} lines | A line appended to the agent's log until it appears in the LOGS pane, after a random pause; the app asks the agent for new lines every 1.5 s. |
-| pocket-agent memory | ${out.agent_memory_mib.working_set} MiB working set (${out.agent_memory_mib.private} MiB private) before load, ${out.agent_memory_after_load_mib.working_set} MiB after | Sampling every second for over a minute with 2 checks, 1 log, 1 project. |
+| pocket-agent memory | ${out.agent_memory_mib.working_set} MiB working set (${out.agent_memory_mib.private} MiB private) before load, ${out.agent_memory_after_load_mib.working_set} MiB after | Read from \`Win32_Process\` after the agent had run ${out.agent_memory_mib.running_secs} s (sampling once a second, 2 service checks every 5 s, 1 log, 1 project; the app had been polling it), and again after the throughput test below. |
 | pocket-agent snapshot throughput | ${out.agent_snapshot.sequential.per_second} req/s sequential (p50 ${out.agent_snapshot.sequential.p50_ms} ms, p95 ${out.agent_snapshot.sequential.p95_ms} ms); ${out.agent_snapshot.eight_parallel.per_second} req/s with 8 in parallel (p95 ${out.agent_snapshot.eight_parallel.p95_ms} ms) | \`GET /v1/snapshot\` (${out.agent_snapshot.response_bytes} bytes) from Node over loopback, a new TCP connection per request. |
 | Binary sizes | ${Object.entries(out.binary_mib).map(([k, v]) => `${k} ${v} MiB`).join(", ")} | Release profile, symbols stripped. |
 
