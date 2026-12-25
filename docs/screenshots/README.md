@@ -1,7 +1,8 @@
 # Screenshots
 
 Every picture here is a capture of the real Ronin Pocket app (the Windows release build), driven
-through its interface by `scripts/screenshots.mjs`. Nothing is drawn or mocked up. None of them were
+through its interface by `scripts/screenshots.mjs` (the review captures at the end by the scripts in
+`tests/review/`). Nothing is drawn or mocked up. None of them were
 taken on a phone: the app has not been built for or run on Android or iOS yet. The phone sizes come
 from the window size (390x844 and 412x915 CSS pixels).
 
@@ -49,3 +50,26 @@ studio's `tools/winshot.ps1` (Windows PrintWindow) at scale 1.
 | `08-host-key-changed.png` | 780x1688 | The test server restarted with a new host key: CONNECTION BLOCKED, the pinned and the presented fingerprints side by side, groups that differ underlined in red. |
 | `09-server-list-day-412.png` | 824x1830 (412x915 @2) | Day theme at the larger phone size. staging-db is on standby (not connected in this session). |
 | `10-native-window.png` | 392x876 | The native Windows window at 390x844 with its title bar, captured with `tools/winshot.ps1`. |
+
+## Review captures (2026-12-25)
+
+Made by the independent review (see [VERIFICATION.md](../../VERIFICATION.md)), not by
+`scripts/screenshots.mjs`. All three are captures of the whole native window, title bar included,
+made with the studio's `tools/winshot.ps1` (Windows PrintWindow) at scale 1, 390x844 CSS pixels.
+The servers and deploys in them are fake test data on 127.0.0.1: every deploy message starts with
+"fake agent:".
+
+```sh
+npm run build:app && npm run build:tools
+# The fixed build (target/release):
+node tests/review/hostile-agent.mjs "" after-fix docs/screenshots/review-hostile-agent-text.png
+node tests/review/vault-cases.mjs "" hostile-kdf docs/screenshots/review-vault-unreadable.png
+# The unfixed build of commit bfb89cf (a fresh clone of that commit, built with npm run build:app):
+node tests/review/hostile-agent.mjs <clone>/target/release/ronin-pocket.exe before-fix docs/screenshots/review-hostile-agent-before-fix.png
+```
+
+| File | Size (px) | Shows |
+| --- | --- | --- |
+| `review-hostile-agent-text.png` | 392x876 | The fixed build. A fake pocket-agent (`tests/review/hostile-agent.mjs`), reached through the scripted SSH test server, sends U+202E, ESC and BEL characters and an `<img onerror>` tag in project names, versions, environments, actors and deploy messages. Every one of them is shown as text (`\u{202E}`, `\u{001B}`, `\u{0007}`), the version reads 1.4.2, and no element is created. |
+| `review-hostile-agent-before-fix.png` | 392x876 | The same fake agent against the build of commit `bfb89cf`, before the review's fix: the U+202E in the project name reverses the text after it, so version 1.4.2 reads "2.4.1" and the NEW badge reads "WEN"; the ESC characters are invisible. Kept as the record of the defect. |
+| `review-vault-unreadable.png` | 392x876 | The fixed build started on a crafted vault file that asks for 4 GiB of Argon2id memory: VAULT UNREADABLE with the reason in plain numbers, refused before any key derivation, the file left untouched. The folder is shown relative because the check passes a relative `RONIN_POCKET_DATA_DIR`. |
