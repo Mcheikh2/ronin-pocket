@@ -1,0 +1,14 @@
+# Build output
+/target/
+/src-tauri/target/
+/dist/
+/node_modules/
+/src-tauri/gen/schemas/
+# Scratch (deleted before finishing unless VERIFICATION.md cites it)
+/.scratch/
+/tests/.tmp/
+/.godot-home/
+# Local secrets never belong in the repository
+*.vault
+*.pem
+.env
