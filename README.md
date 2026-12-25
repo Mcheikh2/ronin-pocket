@@ -119,8 +119,11 @@ target/release/ronin-pocket.exe
 ```
 
 `npm run tauri dev` starts a development build instead (Vite on 127.0.0.1:47260 with hot reload).
-`npm run release` builds from committed source and assembles a release folder with the two programs,
-LICENSE, THIRD_PARTY_NOTICES.md, the font licence, SHA256SUMS.txt and BUILD.txt.
+`npm run release` builds from committed source and writes `ronin-pocket-<version>-windows-x64.zip` (the
+two programs, LICENSE, THIRD_PARTY_NOTICES.md, the font licence, README.md and the examples) with
+BUILD.txt and SHA256SUMS.txt into `release/` (or `--out DIR`). `node scripts/smoke-release.mjs DIR`
+then unpacks the zip into `.scratch/`, starts the packaged app once (new vault, key, lock and unlock)
+and adds SMOKE-TEST.txt. Unpack the zip anywhere and start `ronin-pocket.exe`; nothing is installed.
 
 ### Try it without a server
 
@@ -216,7 +219,10 @@ npm test                 # node scripts/test-all.mjs: Rust, frontend unit, types
 | UI end-to-end | `npm run test:e2e -- --profile release` | the built app at 390x844 and 412x915 against the test lab: vault, keys, host-key confirmation and change, health, services, deploys, logs with hostile text, lock and auto-lock, touch targets, overflow, axe-core, keyboard |
 
 The last full run is in [tests/last-run.txt](tests/last-run.txt). Every test talks only to servers it
-starts on 127.0.0.1 with throwaway keys in a git-ignored folder; none connects to a real host.
+starts on 127.0.0.1 with throwaway keys in a git-ignored folder; none connects to a real host. Test
+files go to `.scratch/test-tmp` (Rust) and `tests/.tmp` (UI), never to the system temp folder, and are
+removed after each test, also when it fails (`RONIN_POCKET_KEEP_TEST_DIRS=1` keeps them). `npm test`
+also points TMP, TEMP and TMPDIR of every suite into `.scratch/` and fails if anything is left behind.
 Measured resource use (startup, memory, refresh and log latency, agent throughput) is in
 [docs/PERFORMANCE.md](docs/PERFORMANCE.md), and the accessibility checks in
 [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md). What was checked beyond the test suites (the README's

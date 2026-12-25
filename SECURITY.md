@@ -1,7 +1,7 @@
 # Security
 
 Ronin Pocket holds SSH keys that can log in to your servers. This page says what it protects, what it
-does not, and which test checks each claim. Version 0.1.0 is alpha software and has not had an outside
+does not, and which test checks each claim. Version 0.1.1 is alpha software and has not had an outside
 security review.
 
 ## Reporting a problem
@@ -103,12 +103,19 @@ Test names are Rust tests (`cargo test --workspace`) unless marked UI e2e (`test
 * It listens on a loopback address only; any other address is refused before it starts.
   `config::refuses_non_loopback_listen`; agent e2e (a config with `0.0.0.0` exits with an error).
 * Every route needs the token, compared in constant time; a missing, wrong or truncated token gets
-  401, over TCP and through SSH. `token::authorization_header_rules`; agent e2e "every route needs the
-  token" and the wrong token through the tunnel.
+  401, over TCP and through SSH. The scheme name `Bearer` is matched in any case and may be followed
+  by more than one space (RFC 9110, RFC 6750; since 0.1.1); the token itself must match exactly.
+  `token::authorization_header_rules`; agent e2e "every route needs the token" and the wrong token
+  through the tunnel.
 * Requests are limited: 8 KiB of headers, 16 KiB of body (413 beyond), 5 s to send a request, 32
   connections at once. Malformed requests, a TLS hello, path traversal (`..%2F`), unknown routes such as
   `/v1/shell`, wrong methods, unknown JSON fields and bad cursors are refused.
   `http::refuses_bad_request_lines_and_paths`; agent e2e "refusals".
+* When accepting a connection fails for a reason other than that one connection (for example, no file
+  handles left), the agent waits 50 ms, doubling to 1 s, before it tries again, and logs one line per
+  run of failures; it used to retry at once and keep a core busy (since 0.1.1).
+  `server::tests::a_failing_accept_is_retried_after_a_pause_not_in_a_tight_loop`,
+  `pauses_grow_to_a_second_and_connection_errors_retry_at_once`.
 * Logs are read by the names in the agent's config only, never by a path from the request; reading is
   bounded per request and copes with truncated or replaced files. `logs::*` tests.
 * The deploy journal, spool and config survive damaged input: cut-off or out-of-order lines are dropped,
@@ -125,14 +132,22 @@ Test names are Rust tests (`cargo test --workspace`) unless marked UI e2e (`test
   seals the data with a new random nonce for every write; the header is authenticated.
   `vault::create_then_open_round_trips`, `standard_kdf_round_trips`, `each_save_uses_a_new_nonce`.
 * Any changed byte, a truncated or extended file, a foreign file, a newer format or schema, KDF
-  settings outside the floor and ceiling, and decrypted data of the wrong shape are refused with a
-  message, never a crash or a silent fallback. `every_flipped_byte_is_detected`,
+  settings outside the floor (19 MiB, 2 passes) and the ceiling (256 MiB, 8 passes, 4 lanes), and
+  decrypted data of the wrong shape are refused with a message, never a crash or a silent fallback.
+  Up to 0.1.0 the ceiling was 1 GiB, 16 passes, 8 lanes: a crafted vault inside it made one unlock try
+  take 9.5 s and 1 GiB of memory (`tests/review/vault-cases.mjs`), enough to get an app killed on a
+  phone. `settings_that_would_cost_a_phone_too_much_are_refused_before_any_work`, `every_flipped_byte_is_detected`,
   `truncated_and_extended_files_are_damaged`, `foreign_and_newer_files_are_named`,
   `hostile_kdf_settings_are_refused_before_any_work`, `weak_kdf_is_refused_by_the_app_path`,
   `decrypted_contents_of_the_wrong_type_are_damaged_not_a_crash`, `newer_schema_inside_is_refused`.
 * Writes are atomic: an interrupted write leaves the old vault. `interrupted_write_keeps_the_old_vault`,
   `atomic_write_leaves_no_temporary_files`, `create_refuses_to_overwrite`; app
-  `a_failed_edit_leaves_the_vault_unchanged`.
+  `a_failed_edit_leaves_the_vault_unchanged`. A process killed while it writes leaves one whole
+  version: `fsutil::a_writer_killed_at_any_moment_leaves_the_old_or_the_new_file` kills a writer 16
+  times (each kill landed while the temporary file was being written) and reads the file while it
+  runs. A power cut is **not tested**: that needs a machine whose power can be cut. A kill can leave
+  the temporary file (`.pocket.vault.<numbers>.tmp`, encrypted like the vault) beside the vault;
+  nothing removes it yet.
 * PINs and passphrases are 6 to 64 characters, without spaces at either end or control characters.
   `pins_that_are_too_short_or_padded_are_refused`, `change_pin_needs_the_old_pin_and_takes_effect`;
   UI e2e "a short PIN is refused".
@@ -182,8 +197,10 @@ Test names are Rust tests (`cargo test --workspace`) unless marked UI e2e (`test
   SSH or is pasted), non-secret data such as server names is not wiped, and strings the interface
   displayed or the PIN typed into the webview stay in the webview's memory until garbage collection.
 * **Supply chain.** Dependencies come from crates.io and npm, pinned by `Cargo.lock` and
-  `package-lock.json`. `npm audit` reported 0 vulnerabilities on 2026-12-25 (independent review);
-  `cargo audit` has not been run for this version.
+  `package-lock.json`. For 0.1.1 (2026-12-26), `cargo audit` 0.23.0 with the RustSec database of
+  2026-12-24 found 0 vulnerabilities and 0 warnings in the 464 crates of `Cargo.lock`, and `npm audit`
+  found 0 vulnerabilities ([docs/cargo-audit.txt](docs/cargo-audit.txt)). Neither runs in CI yet, so a
+  later advisory is only found by running them again.
 * **Unsigned binaries.** The Windows executables are not code-signed; check them against
   `SHA256SUMS.txt` from the release folder.
 

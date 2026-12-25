@@ -156,13 +156,13 @@ window-capture tool for its pictures; the logic is covered in `cargo test`
 **R6. No `cargo audit`.** It is not installed on the build machine and installing tools was out of
 bounds for the review; `npm audit` was run (0 vulnerabilities). The Rust dependency audit stays open.
 
-## Wave 3 improvement pass (2026-12-25)
+## Wave 3 improvement pass (2026-12-25 and 26)
 
 Decisions taken while fixing the open issues of the review for version 0.1.1; the record is the
 "Wave 3 improvements" section of [VERIFICATION.md](../VERIFICATION.md).
 
 **W1. Test files live in the repository and are removed, also when a test fails.** The Rust tests used
-`std::env::temp_dir()` and never removed what they made: 301 folders from wave 2 are still in the
+`std::env::temp_dir()` and never removed what they made: 301 folders from the runs of 2026-12-25 are still in the
 user's temp directory (221 vault, 70 deploy-journal and 10 log-reader folders, left there for the user to
 decide, studio decision D-031). They now use `pocket_proto::testdir::TestDir`, a folder under
 `.scratch/test-tmp` that is removed when it is dropped, which also happens while a failing test unwinds. It is
@@ -193,3 +193,29 @@ refused, interrupted) are retried at once, as hyper and axum do; anything else w
 **W5. The `Bearer` scheme name is matched case-insensitively.** RFC 9110 makes scheme names
 case-insensitive and RFC 6750 allows one or more spaces before the token. The token itself is still
 compared exactly and in constant time.
+
+**W6. Fault injection for the atomic write: kill a real writer, and read while it writes.** The review
+asked for fault injection. The test starts a child process (the test binary itself, running an ignored
+helper test) that replaces a 2 MiB file in a loop, kills it at 16 different moments and checks the file;
+the parent also reads the file while the child writes. The reads were added after a mutation check: a
+writer that rewrites the file in place passed the kill-only version 16 of 16 rounds on Windows, because
+a kill cannot split one `WriteFile` call and most of each cycle is the flush. With the reads, that writer
+fails in 3 of 3 runs. No hooks were added to the production code. A power cut is not covered.
+
+**W7. `cargo audit` built into the project's scratch folder.** The review left the Rust dependency audit
+open because the tool was not installed. `cargo-audit` 0.23.0 (Apache-2.0 OR MIT, crates.io) was built
+with `cargo install --locked --root .scratch/tools --target-dir .scratch/tools-target` and run with
+`--db .scratch/advisory-db`, so nothing was installed for the user or written outside this folder except
+cargo's own download cache; both folders were deleted afterwards. The RustSec advisory database
+(CC0-1.0) was fetched from github.com/rustsec/advisory-db. The result is in VERIFICATION.md and
+`docs/cargo-audit.txt`. CI does not run it yet (ROADMAP).
+
+**W8. Where the version is recorded in ronin.project.json.** The studio's manifest schema has no
+version field, so the version is given in `status_note` and in `build.artifact` (the zip's name)
+instead of adding a key that the studio's site generator does not know.
+
+**W9. Left open on purpose.** Other local users on a server can still keep the agent's 32 connection
+slots busy: the fix (a Unix socket that only the agent's user can open, forwarded over SSH) changes the
+transport and could only be tested on Linux. A temporary file that a crash leaves beside the vault is
+reported, not removed: deciding which `.tmp` files are stale needs care when two copies of the app
+share a data folder.

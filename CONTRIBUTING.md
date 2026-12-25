@@ -41,6 +41,11 @@ says why.
 * **Tests never touch real hosts.** Every test starts its own servers on 127.0.0.1 in the port block
   47260-47269 (see ARCHITECTURE.md), with keys generated into `.scratch/` or `tests/.tmp/`. Do not read
   `~/.ssh`, OS keychains or anything outside the repository in tests.
+* **Tests clean up after themselves.** A Rust test makes its folder with
+  `pocket_proto::testdir::TestDir::new("label")` (or `TestDir::file`): it lives in `.scratch/test-tmp/`
+  and is removed when dropped, also when the test fails. Never use `std::env::temp_dir()` or `os.tmpdir()`
+  in tests or scripts; a test (`no_test_or_script_uses_the_system_temp_folder`) looks for them, and
+  `npm test` fails if a suite leaves files behind.
 * **No `innerHTML`, no new Tauri plugins.** Build elements with `h()` from `src/lib/dom.ts`. A new
   backend command must be listed in `src-tauri/build.rs` and granted in
   `src-tauri/capabilities/main.json`, validate its input, and return `UiError`.

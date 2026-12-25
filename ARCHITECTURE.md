@@ -157,21 +157,22 @@ offset size  field
 ```
 
 The 68 header bytes are the associated data of the AEAD, so changing them (for example to weaker KDF
-settings) makes decryption fail. KDF settings below a floor or above a ceiling are refused before any
-work is done. The plaintext is JSON with its own schema version; a newer format or schema is refused
+settings) makes decryption fail. KDF settings below a floor (19 MiB, 2 passes) or above a ceiling
+(256 MiB, 8 passes, 4 lanes) are refused before any work is done. The plaintext is JSON with its own schema version; a newer format or schema is refused
 with a message instead of being misread. Writes go to a temporary file in the same folder, are flushed
 and renamed over the old file.
 
 ## The agent
 
 * Listens on a loopback address only; the config is refused otherwise.
-* Every route needs `Authorization: Bearer <token>`; the token is 32 random bytes as hex, compared in
-  constant time, in a file the agent warns about if others can read it.
+* Every route needs `Authorization: Bearer <token>` (the scheme name in any case); the token is 32
+  random bytes as hex, compared in constant time, in a file the agent warns about if others can read it.
 * Routes: `GET /v1/snapshot`, `/v1/health`, `/v1/history`, `/v1/services`, `/v1/projects`,
   `GET` and `POST /v1/deploys`, `GET /v1/logs` and `GET /v1/logs/<name>`. Logs are addressed by the
   names in the config, never by path.
 * At most 32 connections at once, 5 s to send a request, 8 KiB of headers, 16 KiB of body, one request
-  per connection.
+  per connection. If accepting fails for a reason other than one connection's (no file handles left,
+  for example), it waits 50 ms, doubling to 1 s, before it tries again.
 * Deploy events are appended to `deploys.jsonl` in its data folder; a cut-off last line is dropped on
   start. `notify deploy` posts to the agent, or writes the event to `spool/` if the agent is down; the
   agent records spooled events in order when it starts and every few seconds.

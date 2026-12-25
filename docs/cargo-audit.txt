@@ -1,0 +1,34 @@
+Dependency audit of Ronin Pocket 0.1.1 (wave 3, 2026-12-26)
+
+Tree: commit d163a71 (Cargo.lock and package-lock.json as committed; only the five workspace crates
+changed version since 0.1.0).
+
+cargo-audit 0.23.0 (Apache-2.0 OR MIT), built into the project's git-ignored scratch folder:
+  cargo install cargo-audit --version 0.23.0 --locked --root .scratch/tools --target-dir .scratch/tools-target
+  (exit 0 after 328 s; TMP, TEMP and TMPDIR pointed into .scratch; both folders deleted afterwards)
+
+RustSec advisory database (CC0-1.0; content imported from GHSA is CC-BY-4.0), fetched by cargo-audit
+from https://github.com/RustSec/advisory-db.git into .scratch/advisory-db (deleted afterwards):
+  commit bc59f0e1a3b483937cc168f612e1fee83e0216ec (2026-12-24T13:07:25+01:00), 1691 advisories
+
+$ .scratch/tools/bin/cargo-audit.exe audit --db .scratch/advisory-db --file Cargo.lock
+  (exit 0 after 102 s, fetch included)
+      Fetching advisory database from `https://github.com/RustSec/advisory-db.git`
+        Loaded 1691 security advisories (from .scratch/advisory-db)
+      Updating crates.io index
+      Scanning Cargo.lock for vulnerabilities (464 crate dependencies)
+
+$ .scratch/tools/bin/cargo-audit.exe audit --db .scratch/advisory-db --no-fetch --file Cargo.lock --json
+  (exit 0) vulnerabilities.found = false, vulnerabilities.count = 0, warnings = {} (none of the kinds
+  unmaintained, unsound, notice or yanked), lockfile.dependency-count = 464
+
+Result: 0 vulnerabilities and 0 warnings in the 464 crates of Cargo.lock. The lock file lists the
+crates of every platform (the Linux GTK stack included), not only those of the Windows build.
+Advisories that exist for crates in the tree do not apply to the locked versions: gtk 0.19.0 and
+atk 0.19.0 (RUSTSEC-2024-0415 and -0413, unmaintained, withdrawn by RustSec on 2026-08-14) and
+glib 0.22.11 (RUSTSEC-2024-0429, patched from 0.20.0).
+
+$ npm audit   (npm 11.6.2)
+  found 0 vulnerabilities
+
+Not done: no audit runs in CI yet (the workflow has never run; see ROADMAP.md).

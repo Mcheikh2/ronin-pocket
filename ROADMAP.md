@@ -1,6 +1,6 @@
 # Roadmap
 
-Ordered by what matters most. Nothing here is promised; it is the plan as of 0.1.0 (2026-12-25).
+Ordered by what matters most. Nothing here is promised; it is the plan as of 0.1.1 (2026-12-26).
 
 ## Next: run on a phone
 
@@ -26,7 +26,10 @@ Ordered by what matters most. Nothing here is promised; it is the plan as of 0.1
 ## Hardening
 
 * Fuzzing of the HTTP subset, the agentless parsers and the vault reader (cargo-fuzz).
-* `cargo audit` and `npm audit` in CI.
+* `cargo audit` and `npm audit` in CI (both were run by hand for 0.1.1; see VERIFICATION.md).
+* Remove the temporary file that a crash during a vault write can leave beside the vault.
+* Let only the agent's own user reach it (a Unix socket forwarded over SSH instead of a loopback
+  port), so other local users on a server cannot keep its 32 connection slots busy.
 * An outside security review before a 1.0.
 
 ## Not planned

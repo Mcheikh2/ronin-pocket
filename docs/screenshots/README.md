@@ -73,3 +73,20 @@ node tests/review/hostile-agent.mjs <clone>/target/release/ronin-pocket.exe befo
 | `review-hostile-agent-text.png` | 392x876 | The fixed build. A fake pocket-agent (`tests/review/hostile-agent.mjs`), reached through the scripted SSH test server, sends U+202E, ESC and BEL characters and an `<img onerror>` tag in project names, versions, environments, actors and deploy messages. Every one of them is shown as text (`\u{202E}`, `\u{001B}`, `\u{0007}`), the version reads 1.4.2, and no element is created. |
 | `review-hostile-agent-before-fix.png` | 392x876 | The same fake agent against the build of commit `bfb89cf`, before the review's fix: the U+202E in the project name reverses the text after it, so version 1.4.2 reads "2.4.1" and the NEW badge reads "WEN"; the ESC characters are invisible. Kept as the record of the defect. |
 | `review-vault-unreadable.png` | 392x876 | The fixed build started on a crafted vault file that asks for 4 GiB of Argon2id memory: VAULT UNREADABLE with the reason in plain numbers, refused before any key derivation, the file left untouched. The folder is shown relative because the check passes a relative `RONIN_POCKET_DATA_DIR`. |
+
+## Wave 3 capture (2026-12-26)
+
+Made in the wave-3 improvement pass (see the "Wave 3 improvements" section of
+[VERIFICATION.md](../../VERIFICATION.md)) with the 0.1.1 release build, by the same review script. A capture
+of the whole native window, title bar included, made with the studio's `tools/winshot.ps1` (Windows
+PrintWindow) at scale 1, 390x844 CSS pixels. The vault file is crafted test data in a git-ignored folder.
+
+```sh
+npm run build:app
+node tests/review/vault-cases.mjs "" old-ceiling-kdf docs/screenshots/wave3-vault-old-ceiling-refused.png
+```
+
+| File | Size (px) | Shows |
+| --- | --- | --- |
+| `wave3-vault-old-ceiling-refused.png` | 392x876 | Version 0.1.1 started on a crafted vault that asks for 1 GiB of Argon2id memory, 16 passes and 8 lanes: inside the ceiling of 0.1.0, where one unlock try of such a file took 9.5 s and 1 GiB, and outside the new ceiling (256 MiB, 8 passes, 4 lanes). VAULT UNREADABLE with the settings in plain numbers, refused before any key derivation (peak memory of the app 27 MiB), the file left untouched. |
+
