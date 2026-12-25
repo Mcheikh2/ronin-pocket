@@ -103,6 +103,32 @@ async function run1() {
     lab.authorize(publicKey);
   });
 
+  // The page's clipboard is replaced by a stub, so the test never writes to the user's clipboard.
+  // This checks what the button hands over and its fallback, not the system clipboard itself.
+  await step("COPY hands over the public key, and shows the key when copying is refused", async () => {
+    await page.evaluate(() => {
+      window.__copied = [];
+      const writeText = async (t) => void window.__copied.push(t);
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    });
+    await page.click('[aria-label="Copy the public key of e2e-phone"]');
+    await f.until(page, () => document.querySelector("#toast")?.textContent?.includes("PUBLIC KEY COPIED"));
+    const copied = await page.evaluate(() => window.__copied);
+    check(copied.length === 1 && copied[0] === publicKey, `the button copied ${JSON.stringify(copied)}`);
+    await page.click('[data-key-label="e2e-phone"] [data-test="show-pubkey"]'); // hide it again
+    await page.evaluate(() => {
+      const writeText = async () => {
+        throw new DOMException("refused by the test", "NotAllowedError");
+      };
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    });
+    await page.click('[aria-label="Copy the public key of e2e-phone"]');
+    await f.until(page, () => document.querySelector("#toast")?.textContent?.includes("COPY NOT ALLOWED HERE"));
+    const shown = (await page.textContent('[data-key-label="e2e-phone"] [data-test="pubkey"]'))?.trim();
+    check(shown === publicKey, "the key text is not shown after a refused copy");
+    await page.evaluate(() => delete navigator.clipboard); // the page's own clipboard again
+  });
+
   await step("first contact stops at the host key; fingerprint equals the test server's", async () => {
     await f.addServer(page, { name: "pocket-demo", host: "127.0.0.1", port: PORTS.ssh, user: "demo", agentPort: PORTS.agent });
     await page.click('[data-test="connect"]');
@@ -347,6 +373,21 @@ async function run2() {
     await f.tab(page, "vault");
     await screenChecks(page, "vault, day theme");
     await page.click('[data-theme-choice="night"]');
+  });
+
+  // The system setting is emulated in the page (Emulation.setEmulatedMedia); Windows is not changed.
+  await step("AUTO theme follows the system's light or dark setting, also when it changes", async () => {
+    await f.tab(page, "vault");
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.click('[data-theme-choice="auto"]');
+    await f.until(page, () => document.documentElement.dataset.theme === "day");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await f.until(page, () => document.documentElement.dataset.theme === "night");
+    await page.emulateMedia({ colorScheme: "light" });
+    await f.until(page, () => document.documentElement.dataset.theme === "day");
+    await page.click('[data-theme-choice="night"]');
+    await page.emulateMedia({ colorScheme: null });
+    await f.until(page, () => document.documentElement.dataset.theme === "night");
   });
 
   await step("keyboard: tab order reaches the navigation and Enter activates", async () => {
