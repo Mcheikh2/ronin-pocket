@@ -215,6 +215,35 @@ pub fn should_lock(now: i64, last_activity: i64, minutes: u32, override_ms: Opti
     now.saturating_sub(last_activity) >= limit
 }
 
+fn throttled(wait: i64) -> UiError {
+    UiError {
+        code: "throttled",
+        message: format!("Too many wrong PINs. Wait {} s.", (wait + 999) / 1000),
+        wait_ms: Some(wait),
+        attempts_left: Some(0),
+    }
+}
+
+/// Records a wrong PIN (on the lock screen or in CHANGE PIN) and says how long to wait.
+fn wrong_pin(throttle: &mut Throttle, throttle_path: &std::path::Path) -> UiError {
+    let now = now_ms();
+    throttle.record_failure(now);
+    if let Err(e) = throttle.save(throttle_path) {
+        return UiError::new("io", format!("cannot record the failed attempt: {e}"));
+    }
+    let wait = throttle.wait_ms(now);
+    UiError {
+        code: "wrong_pin",
+        message: if wait > 0 {
+            format!("Wrong PIN. Wait {} s before the next try.", (wait + 999) / 1000)
+        } else {
+            "Wrong PIN, or the vault file was changed.".to_string()
+        },
+        wait_ms: Some(wait),
+        attempts_left: Some(throttle.attempts_left()),
+    }
+}
+
 fn link_for(error: SshError, public_key: &str) -> Link {
     match error {
         SshError::UnknownHost(presented) => Link::UnknownHost { grouped: hostkey::grouped(&presented.fingerprint), presented },
@@ -340,15 +369,9 @@ impl App {
         }
         let throttle_path = self.throttle_path();
         let mut throttle = Throttle::load(&throttle_path);
-        let now = now_ms();
-        let wait = throttle.wait_ms(now);
+        let wait = throttle.wait_ms(now_ms());
         if wait > 0 {
-            return Err(UiError {
-                code: "throttled",
-                message: format!("Too many wrong PINs. Wait {} s.", (wait + 999) / 1000),
-                wait_ms: Some(wait),
-                attempts_left: Some(0),
-            });
+            return Err(throttled(wait));
         }
         let path = self.vault_path();
         let pin = pin.to_string();
@@ -366,22 +389,7 @@ impl App {
                 self.touch();
                 Ok(self.status())
             }
-            Err(VaultError::WrongPinOrTampered) => {
-                let now = now_ms();
-                throttle.record_failure(now);
-                throttle.save(&throttle_path).map_err(|e| UiError::new("io", format!("cannot record the failed attempt: {e}")))?;
-                let wait = throttle.wait_ms(now);
-                Err(UiError {
-                    code: "wrong_pin",
-                    message: if wait > 0 {
-                        format!("Wrong PIN. Wait {} s before the next try.", (wait + 999) / 1000)
-                    } else {
-                        "Wrong PIN, or the vault file was changed.".to_string()
-                    },
-                    wait_ms: Some(wait),
-                    attempts_left: Some(throttle.attempts_left()),
-                })
-            }
+            Err(VaultError::WrongPinOrTampered) => Err(wrong_pin(&mut throttle, &throttle_path)),
             Err(e) => Err(e.into()),
         }
     }
@@ -427,6 +435,14 @@ impl App {
         if lock(&self.vault).is_none() {
             return Err(UiError::locked());
         }
+        // A wrong old PIN counts against the same throttle as the lock screen, so this form is no
+        // faster way to try PINs than unlocking.
+        let throttle_path = self.throttle_path();
+        let mut throttle = Throttle::load(&throttle_path);
+        let wait = throttle.wait_ms(now_ms());
+        if wait > 0 {
+            return Err(throttled(wait));
+        }
         // Re-open with the old PIN first (on a worker thread: Argon2id takes a moment), so a
         // wrong old PIN fails without touching the file.
         let (old, new) = (old_pin.to_string(), new_pin.to_string());
@@ -437,7 +453,16 @@ impl App {
             Ok::<_, VaultError>(v)
         })
         .await
-        .map_err(|e| UiError::new("internal", e.to_string()))??;
+        .map_err(|e| UiError::new("internal", e.to_string()))?;
+        let reopened = match reopened {
+            Ok(v) => {
+                throttle.reset();
+                let _ = throttle.save(&throttle_path);
+                v
+            }
+            Err(VaultError::WrongPinOrTampered) => return Err(wrong_pin(&mut throttle, &throttle_path)),
+            Err(e) => return Err(e.into()),
+        };
         let mut guard = lock(&self.vault);
         match guard.as_mut() {
             Some(current) => {
@@ -982,6 +1007,31 @@ mod tests {
             assert_eq!(again.overview().unwrap().keys.len(), 1);
         });
         assert_eq!(Throttle::load(&dir.join(THROTTLE_FILE)).failures, 0);
+    }
+
+    #[test]
+    fn change_pin_counts_wrong_old_pins() {
+        let dir = scratch("change-pin");
+        let app = App::new(dir.clone(), None);
+        rt().block_on(async {
+            app.create("112233").await.unwrap();
+            for i in 0..5 {
+                assert_eq!(app.change_pin("000000", "445566").await.unwrap_err().code, "wrong_pin", "attempt {i}");
+            }
+            // The lock screen's throttle: the sixth try waits, even with the right PIN.
+            let e = app.change_pin("112233", "445566").await.unwrap_err();
+            assert_eq!(e.code, "throttled");
+            assert!(e.wait_ms.unwrap() > 20_000);
+            let mut t = Throttle::load(&dir.join(THROTTLE_FILE));
+            t.last_failure_ms -= 3_600_000;
+            t.save(&dir.join(THROTTLE_FILE)).unwrap();
+            // After the wait the right PIN changes it and clears the count.
+            app.change_pin("112233", "445566").await.unwrap();
+            assert_eq!(Throttle::load(&dir.join(THROTTLE_FILE)).failures, 0);
+            app.lock_now();
+            assert_eq!(app.unlock("112233").await.unwrap_err().code, "wrong_pin");
+            assert_eq!(app.unlock("445566").await.unwrap().vault, "unlocked");
+        });
     }
 
     #[test]
