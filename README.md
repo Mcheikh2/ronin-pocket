@@ -219,7 +219,9 @@ The last full run is in [tests/last-run.txt](tests/last-run.txt). Every test tal
 starts on 127.0.0.1 with throwaway keys in a git-ignored folder; none connects to a real host.
 Measured resource use (startup, memory, refresh and log latency, agent throughput) is in
 [docs/PERFORMANCE.md](docs/PERFORMANCE.md), and the accessibility checks in
-[docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
+[docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md). What was checked beyond the test suites (the README's
+commands from a fresh clone, the deploy hook, `try-lab`, the release folder) is in
+[docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ## Limitations
 
