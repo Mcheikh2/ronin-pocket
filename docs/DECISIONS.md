@@ -162,9 +162,10 @@ Decisions taken while fixing the open issues of the review for version 0.1.1; th
 "Wave 3 improvements" section of [VERIFICATION.md](../VERIFICATION.md).
 
 **W1. Test files live in the repository and are removed, also when a test fails.** The Rust tests used
-`std::env::temp_dir()` and never removed what they made: 301 folders from the runs of 2026-12-25 are still in the
-user's temp directory (221 vault, 70 deploy-journal and 10 log-reader folders, left there for the user to
-decide, studio decision D-031). They now use `pocket_proto::testdir::TestDir`, a folder under
+`std::env::temp_dir()` and never removed what they made: at the start of this pass, 301 folders from the runs of
+2026-12-25 were in the user's temp directory (221 vault, 70 deploy-journal and 10 log-reader folders). This pass
+left them for the user to decide (studio decision D-031); by 2026-12-26 they had been removed, not by this pass
+(VERIFICATION.md, W.4). They now use `pocket_proto::testdir::TestDir`, a folder under
 `.scratch/test-tmp` that is removed when it is dropped, which also happens while a failing test unwinds. It is
 compiled only for tests (`cfg(test)`, and the `test-support` feature that the other crates enable in their
 dev-dependencies), so the app never contains it. A test scans the sources so that no test or script asks for
@@ -207,7 +208,7 @@ open because the tool was not installed. `cargo-audit` 0.23.0 (Apache-2.0 OR MIT
 with `cargo install --locked --root .scratch/tools --target-dir .scratch/tools-target` and run with
 `--db .scratch/advisory-db`, so nothing was installed for the user or written outside this folder except
 cargo's own download cache; both folders were deleted afterwards. The RustSec advisory database
-(CC0-1.0) was fetched from github.com/rustsec/advisory-db. The result is in VERIFICATION.md and
+(CC0-1.0; its content imported from GitHub's advisories is CC-BY-4.0) was fetched from github.com/rustsec/advisory-db. The result is in VERIFICATION.md and
 `docs/cargo-audit.txt`. CI does not run it yet (ROADMAP).
 
 **W8. Where the version is recorded in ronin.project.json.** The studio's manifest schema has no
