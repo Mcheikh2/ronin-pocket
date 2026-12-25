@@ -147,9 +147,9 @@ Test names are Rust tests (`cargo test --workspace`) unless marked UI e2e (`test
 ## What is not protected
 
 * **A stolen vault file and a short PIN.** The throttle lives in the app; someone with a copy of
-  `pocket.vault` can guess offline. One guess took about 90 ms on the 24-thread desktop used for this
-  build (docs/PERFORMANCE.md), so all one million 6-digit PINs take roughly 25 CPU-hours, about an
-  hour on such a machine. Use a passphrase (USE PASSPHRASE on the first screen) if the device could be
+  `pocket.vault` can guess offline. One unlock took 82-84 ms on the 24-thread desktop used for this
+  build (docs/PERFORMANCE.md), so trying all one million 6-digit PINs takes roughly 23 CPU-hours:
+  about an hour if all 24 threads guess at once (an estimate from that figure, not measured). Use a passphrase (USE PASSPHRASE on the first screen) if the device could be
   taken or backed up somewhere you do not control. Deleting `unlock-throttle.json` also resets the
   in-app throttle; that is no worse than the offline attack.
 * **The first fingerprint.** Trust on first use protects later connections only. Compare the

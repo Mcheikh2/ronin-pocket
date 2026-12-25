@@ -57,7 +57,7 @@ Argon2id and XChaCha20-Poly1305 from RustCrypto, a 68-byte authenticated header,
 settings are sealed together, so a pin cannot be edited or swapped without the PIN.
 
 **C3. Argon2id 64 MiB, 3 passes, 1 lane.** Above the commonly cited minimum (19 MiB, 2 passes) with room
-for phones: about 90 ms per unlock on the build machine. Files asking for less than 19 MiB/2 passes or
+for phones: about 85 ms per unlock on the build machine (docs/PERFORMANCE.md). Files asking for less than 19 MiB/2 passes or
 more than 1 GiB/16 passes/8 lanes are refused before any work, so a crafted file cannot weaken or stall
 the derivation.
 

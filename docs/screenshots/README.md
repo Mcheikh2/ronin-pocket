@@ -25,6 +25,8 @@ The script starts the test lab on 127.0.0.1 (see `tests/e2e/lab.mjs`):
 * **staging-db** points at port 47269, where nothing listens, to show a lost link.
 * The deploy events are recorded by the script with `pocket-agent notify deploy` and their messages
   say "(screenshot run)".
+* The SSH key shown as `pixel-8` is a key the script made in the app and named the way someone might
+  name their phone's key. It was made on the Windows machine; no phone was involved.
 
 All captures except `10-native-window.png` are taken over the Chrome DevTools Protocol from the app's
 own WebView2 at device scale 2 (`Page.captureScreenshot`), so they are sharp at twice the CSS size.

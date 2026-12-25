@@ -81,7 +81,7 @@ try {
   await page.reload();
   await f.unlock(page);
 
-  // 3. Set up the three lab servers through the UI, then idle and read the memory of the app's
+  // 3. Set up two lab servers through the UI, then idle and read the memory of the app's
   //    process tree (the app and its WebView2 processes).
   lab.authorize(await f.makeKey(page, "measure"));
   await f.addServer(page, { name: "pocket-demo", host: "127.0.0.1", port: PORTS.ssh, user: "demo", agentPort: PORTS.agent });
@@ -210,7 +210,8 @@ not been built).
 | pocket-agent snapshot throughput | ${out.agent_snapshot.sequential.per_second} req/s sequential (p50 ${out.agent_snapshot.sequential.p50_ms} ms, p95 ${out.agent_snapshot.sequential.p95_ms} ms); ${out.agent_snapshot.eight_parallel.per_second} req/s with 8 in parallel (p95 ${out.agent_snapshot.eight_parallel.p95_ms} ms) | \`GET /v1/snapshot\` (${out.agent_snapshot.response_bytes} bytes) from Node over loopback, a new TCP connection per request. |
 | Binary sizes | ${Object.entries(out.binary_mib).map(([k, v]) => `${k} ${v} MiB`).join(", ")} | Release profile, symbols stripped. |
 
-Raw numbers of the last run: \`tests/.tmp/measure.json\` (git-ignored).
+The script also writes the raw numbers to \`tests/.tmp/measure.json\` (git-ignored and not kept; run the
+script again to get them).
 `;
 fs.writeFileSync(path.join(ROOT, "docs", "PERFORMANCE.md"), md);
 console.log(JSON.stringify(out, null, 2));
