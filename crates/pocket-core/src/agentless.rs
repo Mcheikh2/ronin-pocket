@@ -83,7 +83,7 @@ pub fn parse_meminfo(lines: &[&str]) -> Option<(u64, u64, u64, u64)> {
     }
     let total = total?;
     // Kernels before 3.14 have no MemAvailable; free + buffers + cache is the old estimate.
-    let available = available.or_else(|| free.map(|f| f + buffers + cached))?.min(total);
+    let available = available.or_else(|| free.map(|f| f.saturating_add(buffers).saturating_add(cached)))?.min(total);
     Some((total, available, swap_total, swap_free.min(swap_total)))
 }
 
@@ -97,9 +97,9 @@ pub fn parse_stat(line: &str) -> Option<(u64, u64)> {
     if values.len() < 4 {
         return None;
     }
-    let total: u64 = values.iter().sum();
-    let idle = values[3] + values.get(4).copied().unwrap_or(0);
-    Some((total - idle, total))
+    let total = values.iter().fold(0u64, |sum, v| sum.saturating_add(*v));
+    let idle = values[3].saturating_add(values.get(4).copied().unwrap_or(0));
+    Some((total.saturating_sub(idle), total))
 }
 
 pub fn cpu_usage(first: (u64, u64), second: (u64, u64)) -> Option<f32> {
@@ -121,11 +121,16 @@ pub fn parse_df(lines: &[&str]) -> Vec<Disk> {
         }
         let fs = parts[0];
         let (Ok(total), Ok(used)) = (parts[1].parse::<u64>(), parts[2].parse::<u64>()) else { continue };
-        let mount = parts[5..].join(" ");
+        let mount: String = pocket_proto::validate::make_visible(&parts[5..].join(" ")).chars().take(256).collect();
         if PSEUDO_FS.contains(&fs) || total == 0 || !mount.starts_with('/') || disks.iter().any(|d| d.mount == mount) {
             continue;
         }
-        disks.push(Disk { mount, filesystem: fs.to_string(), total_bytes: total * 1024, used_bytes: used.min(total) * 1024 });
+        disks.push(Disk {
+            mount,
+            filesystem: pocket_proto::validate::make_visible(fs).chars().take(120).collect(),
+            total_bytes: total.saturating_mul(1024),
+            used_bytes: used.min(total).saturating_mul(1024),
+        });
         if disks.len() >= 16 {
             break;
         }
@@ -313,6 +318,30 @@ tmpfs                800000     1000    799000       1% /run\n/dev/sda1         
         assert_eq!(cpu_usage((10, 100), (5, 90)), None, "counters went backwards");
         assert_eq!(cpu_usage((10, 100), (10, 100)), None);
         assert_eq!(parse_meminfo(&["MemFree: 10 kB"]), None);
+    }
+
+    /// A hostile server can print numbers near u64::MAX; the parsers saturate instead of
+    /// overflowing (a panic in debug builds, a wrapped value in release builds).
+    #[test]
+    fn huge_numbers_saturate_instead_of_overflowing() {
+        let max = u64::MAX;
+        assert_eq!(parse_stat(&format!("cpu {max} {max} {max} {max} {max}")), Some((0, max)));
+        assert_eq!(parse_stat(&format!("cpu 1 0 0 {max} {max}")), Some((0, max)));
+        let lines = [format!("MemTotal: {max} kB"), format!("MemFree: {max} kB"), format!("Buffers: {max} kB")];
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        assert_eq!(parse_meminfo(&lines), Some((max, max, 0, 0)));
+        let df = ["Filesystem 1024-blocks Used Available Capacity Mounted on".to_string(), format!("/dev/sda1 {max} {max} 0 100% /")];
+        let df: Vec<&str> = df.iter().map(String::as_str).collect();
+        let disks = parse_df(&df);
+        assert_eq!((disks[0].total_bytes, disks[0].used_bytes), (max, max));
+    }
+
+    #[test]
+    fn hostile_mount_names_are_made_visible() {
+        let df = ["Filesystem 1024-blocks Used Available Capacity Mounted on", "/dev/sd\u{1b}[2J 100 50 50 50% /data\u{202E}gol"];
+        let disks = parse_df(&df);
+        assert_eq!(disks[0].mount, "/data\\u{202E}gol");
+        assert_eq!(disks[0].filesystem, "/dev/sd\\u{001B}[2J");
     }
 
     #[test]
