@@ -57,9 +57,15 @@ pub fn load(path: &Path) -> Result<String, String> {
     Ok(token)
 }
 
-/// Constant-time comparison of the `Authorization: Bearer <token>` header with the expected token.
+/// Constant-time comparison of the `Authorization: Bearer <token>` header with the expected token. The
+/// scheme name is case-insensitive and is followed by one or more spaces (RFC 9110 section 11.1,
+/// RFC 6750 section 2.1).
 pub fn authorized(expected: &str, header: Option<&str>) -> bool {
-    let Some(given) = header.and_then(|h| h.strip_prefix("Bearer ")) else { return false };
+    let Some((scheme, rest)) = header.and_then(|h| h.split_once(' ')) else { return false };
+    if !scheme.eq_ignore_ascii_case("bearer") {
+        return false;
+    }
+    let given = rest.trim_start_matches(' ');
     let (a, b) = (expected.as_bytes(), given.as_bytes());
     if a.len() != b.len() {
         return false;
@@ -83,7 +89,12 @@ mod tests {
     fn authorization_header_rules() {
         let t = "a".repeat(64);
         assert!(authorized(&t, Some(&format!("Bearer {t}"))));
-        assert!(!authorized(&t, Some(&format!("bearer {t}"))));
+        // The scheme is case-insensitive (RFC 9110 section 11.1) and may be followed by several spaces.
+        assert!(authorized(&t, Some(&format!("bearer {t}"))));
+        assert!(authorized(&t, Some(&format!("BEARER  {t}"))));
+        assert!(!authorized(&t, Some(&format!("Bearer{t}"))));
+        assert!(!authorized(&t, Some(&format!("Bearerx {t}"))));
+        assert!(!authorized(&t, Some(&format!("Bearer {t} "))));
         assert!(!authorized(&t, Some(&format!("Bearer {}", "a".repeat(63)))));
         assert!(!authorized(&t, Some(&format!("Bearer {}b", "a".repeat(63)))));
         assert!(!authorized(&t, Some("Basic YWJj")));
