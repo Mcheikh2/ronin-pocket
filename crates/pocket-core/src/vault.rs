@@ -85,7 +85,12 @@ pub enum VaultError {
     NewerVersion(u32),
     #[error("the vault file is damaged: {0}")]
     Damaged(String),
-    #[error("the vault asks for key-derivation settings outside the allowed range ({0:?})")]
+    #[error(
+        "the vault asks for key-derivation settings outside the allowed range ({} KiB of memory, {} passes, {} lanes)",
+        .0.m_cost_kib,
+        .0.t_cost,
+        .0.p_cost
+    )]
     UnsupportedKdf(KdfParams),
     #[error("wrong PIN, or the vault file was changed")]
     WrongPinOrTampered,
@@ -421,7 +426,13 @@ mod tests {
         let mut bytes = fs::read(&path).unwrap();
         bytes[12..16].copy_from_slice(&(4u32 * 1024 * 1024).to_le_bytes()); // 4 GiB
         fs::write(&path, &bytes).unwrap();
-        assert!(matches!(UnlockedVault::open_allowing_weak_kdf(&path, "482915"), Err(VaultError::UnsupportedKdf(_))));
+        let e = UnlockedVault::open_allowing_weak_kdf(&path, "482915").map(|_| ()).unwrap_err();
+        assert!(matches!(e, VaultError::UnsupportedKdf(_)));
+        // The lock screen shows this text: plain numbers, not a Rust struct.
+        assert_eq!(
+            e.to_string(),
+            "the vault asks for key-derivation settings outside the allowed range (4194304 KiB of memory, 1 passes, 1 lanes)"
+        );
     }
 
     #[test]
