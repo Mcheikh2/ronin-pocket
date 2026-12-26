@@ -19,6 +19,21 @@ when they fail. Three of the review's low issues are fixed, each with a test tha
 The atomic write now has a crash test, and `cargo audit` and `npm audit` found nothing. The release is
 a versioned zip, started once from an unpacked copy. 161 tests pass.
 
+**Wave-3 verification, 2026-12-26: verified with issues** ([VERIFICATION.md, Wave 3
+verification](VERIFICATION.md#wave-3-verification)). An independent verifier worked from a fresh clone
+and checked each change:
+
+* Each new test fails on the code before its change and passes after it.
+* The measurements were repeated: 25 temporary folders per Rust run before the fix, 0 after. An unlock try
+  of the costliest crafted vault took 1,050.8 MiB before and 282.9 MiB after. Lower-case `bearer` got 401 before
+  and 200 after.
+* The released zip passes its checks and its smoke test from a copy.
+* The screenshot script ran against the shipped programs.
+
+The suite reached 161 passed, 0 failed, but it is not reliably green on a loaded machine. The agent
+end-to-end test failed 3 of 8 runs. Once, a failure left that test's pocket-agent running, and the
+next run failed because of it. This is a test defect that predates wave 3; it is reported, not fixed.
+
 Every required feature works in the **Windows build** at phone-sized windows (390x844 and 412x915)
 against a test lab on 127.0.0.1. The app has **never been built for or run on a phone**: Android needs
 the Android SDK, the NDK and the Rust Android targets, which must not be installed in this studio run
@@ -36,7 +51,7 @@ checked). `pocket-agent` has only been built and run on Windows.
 | Review checks: `tests/review/hostile-agent.mjs`, `vault-cases.mjs`, `agent-probe.mjs` | a fake hostile agent shown as text; 9 damaged or crafted vaults refused with files untouched (0.1.1: the old KDF ceiling is refused); agent probes answered as documented (lower-case `bearer` accepted since 0.1.1) | [VERIFICATION.md](VERIFICATION.md) |
 | `node scripts/measure.mjs --profile release` | startup, vault, memory, refresh, log latency, agent throughput; re-run by the review at `bfb89cf` with matching numbers; not re-run for 0.1.1 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
 | `node scripts/screenshots.mjs --profile release` | 11 captures of the release build, each opened and checked, plus 3 review captures and 1 wave-3 capture | [docs/screenshots/](docs/screenshots/README.md) |
-| Newcomer path from a fresh clone: `npm ci`, `npm run build:app`, `npm run build:tools`, `npm test` | GREEN, 147 passed, 0 failed (builder at `012b609`; reviewer again at `bfb89cf`); not repeated for 0.1.1 | [docs/VERIFICATION.md](docs/VERIFICATION.md), [VERIFICATION.md](VERIFICATION.md) |
+| Newcomer path from a fresh clone: `npm ci`, `npm run build:app`, `npm run build:tools`, `npm test` | GREEN, 147 passed, 0 failed (builder at `012b609`; reviewer again at `bfb89cf`). For 0.1.1 the wave-3 verifier ran it at `3481a16`: GREEN, 161 passed, 0 failed, then once NOT GREEN (70 passed, 1 failed: a pocket-agent left by an earlier failed run of the agent end-to-end test held its port), then GREEN, 161 passed, 0 failed | [docs/VERIFICATION.md](docs/VERIFICATION.md), [VERIFICATION.md](VERIFICATION.md) |
 | `examples/deploy-hook.sh` against a local agent, and `npm run try-lab` through a pipe | both behave as documented | [docs/VERIFICATION.md](docs/VERIFICATION.md) |
 | Accessibility | axe-core, touch targets, overflow, keyboard at both sizes | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
 | `.github/workflows/ci.yml` | **not run** (written only; no remote) | |

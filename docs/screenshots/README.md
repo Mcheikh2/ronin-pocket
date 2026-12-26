@@ -90,3 +90,24 @@ node tests/review/vault-cases.mjs "" old-ceiling-kdf docs/screenshots/wave3-vaul
 | --- | --- | --- |
 | `wave3-vault-old-ceiling-refused.png` | 392x876 | Version 0.1.1 started on a crafted vault that asks for 1 GiB of Argon2id memory, 16 passes and 8 lanes: inside the ceiling of 0.1.0, where one unlock try of such a file took 9.5 s and 1 GiB, and outside the new ceiling (256 MiB, 8 passes, 4 lanes). VAULT UNREADABLE with the settings in plain numbers, refused before any key derivation (peak memory of the app 27 MiB), the file left untouched. |
 
+
+## Wave 3 verification captures (2026-12-26)
+
+Made by the wave-3 verifier (see "Wave 3 verification" in [VERIFICATION.md](../../VERIFICATION.md)).
+`scripts/screenshots.mjs` was run in a scratch clone of `3481a16` against the **shipped** programs:
+`ronin-pocket.exe` and `pocket-agent.exe` from the unpacked `ronin-pocket-0.1.1-windows-x64.zip`, and
+the test server from a build of the same commit. The script made its 11 captures and passed its layout
+checks. Two of them were copied here under new names. The servers are the test lab described above:
+pocket-demo's CPU, memory and disk figures are real readings of the build machine, which about twenty
+agents were sharing at the time, so its lamps are lit.
+
+```sh
+RONIN_POCKET_EXE=<unpacked zip>/ronin-pocket.exe RONIN_POCKET_POCKET_AGENT=<unpacked zip>/pocket-agent.exe \
+RONIN_POCKET_POCKET_TESTSERVER=<build of 3481a16>/pocket-testserver.exe node scripts/screenshots.mjs --profile release
+# then: 01-server-list.png -> review-w3-shipped-server-list.png, 10-native-window.png -> review-w3-shipped-native-window.png
+```
+
+| File | Size (px) | Shows |
+| --- | --- | --- |
+| `review-w3-shipped-server-list.png` | 780x1688 | The shipped 0.1.1 app at 390x844 CSS pixels (device scale 2): the three lab servers with their lamps. MASTER CAUTION and MASTER WARNING are lit, NO LINK shows for staging-db, the TEST SERVER plate is on fixture-web-01, and the DEPLOYS tab carries a badge of 5. |
+| `review-w3-shipped-native-window.png` | 392x876 | The same app's whole native window with its title bar, made with `tools/winshot.ps1`. |

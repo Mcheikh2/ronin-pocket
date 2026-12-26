@@ -352,3 +352,160 @@ the manifest) and `tests/.tmp/` (an empty folder left by `tests/review/vault-cas
 build (770 MB) and the advisory database (61 MB) had already been deleted after the audit. No process
 started from this project was left running (checked by executable path and command line), and no port
 in 47260-47269 was left listening.
+
+## Wave 3 verification
+
+**By:** the wave-3 verify agent (roles: software QA engineer, mobile application reviewer), who made
+none of the changes. **Date:** 2026-12-26. **Checked:** the "Wave 3 improvements" section above and
+the 15 commits after the review's `dda0b79` (`ec6b13f` to `3481a16`). **Verdict: verified with
+issues.** Every claimed change was reproduced; the suite passes, but not reliably on a loaded machine
+(V.5).
+
+**How.** Everything ran in a fresh `git clone` of this repository at `3481a16`, in the git-ignored
+`.scratch/verify-w3/` (deleted at the end), with TMP, TEMP and TMPDIR in a folder inside it, windowed
+runs through `tools/gpu-slot.sh` and `tools/mem-guard.sh 3` before heavy steps. "Before" means the
+code before a change: either the parent commit `dda0b79` (built in the clone) or, where the new test
+needs code that the change added, the clone's working copy with only that change's old code put back
+(a one-off script; restored with `git checkout` and checked clean after each case). This verification
+was cut off twice when the wave-3 workflows were stopped (00:57 to about 01:24 and 01:50 to 01:58);
+the third run continued from the same scratch folder and its logs. Rows marked "earlier attempt" come
+from those logs; everything else was run again on 2026-12-26 between 02:00 and 02:25. About twenty
+agents shared the machine (the CPU lamps in the captures read 87 to 99 %), so times are slower than
+the builder's; memory figures and counts are not affected.
+
+### V.1 Fresh clone and full suite
+
+| Command | Result |
+| --- | --- |
+| `npm ci` (earlier attempt) | 27 packages, 2 s |
+| `npm run build:app`, `npm run build:tools` at `3481a16` (earlier attempt) | exit 0, 281 s and 60 s |
+| `node scripts/test-all.mjs` at `3481a16` (earlier attempt) | **GREEN, 161 passed, 0 failed**, 234 s: Rust 120 (pocket_agent 29, agent_e2e 1, pocket_core 59, pocket_proto 19 + 1 ignored helper, pocket_testserver 3, ssh_e2e 1, ronin_pocket_lib 8), frontend unit 15, `tsc` clean, UI end-to-end 26 steps, 0 test folders left |
+| The same, this run, first try (02:16) | **NOT GREEN, 70 passed, 1 failed**, 82 s: `agent_e2e` "agent exited during start" after 3.4 s, because a pocket-agent left running by an earlier failure of the same test still held 127.0.0.1:47264 (V.5, finding 1). Cargo stops at the first failing test binary, so five Rust test binaries did not run. |
+| The same, after I stopped that process (02:19) | **GREEN, 161 passed, 0 failed**, 128 s: the same split as above; temporary-files check: 0 test folders left in `.scratch/test-tmp` and `tests/.tmp`; tools left 1 zero-byte GUID-named `.tmp` file in the run's own TMP (listed for information, removed) |
+
+### V.2 Each change
+
+| Commit(s) | Test before the change | Test after | The original problem, re-measured | Verdict |
+| --- | --- | --- | --- | --- |
+| `ec6b13f` temporary folders | (earlier attempt) Both tests put unchanged onto `dda0b79` fail: the vault test with ".../ronin-pocket-vault-test-67396-probe is outside the repository's .scratch/test-tmp", the scan test naming the same 6 files as the claim. | pass (full suite) | `cargo test --workspace` with TMP at an empty folder (earlier attempt, twice): at `dda0b79` 112 passed and **25 folders, 790 KB** left in TMP (17 vault, 7 deploy journal, 1 log reader); at `ec6b13f` 116 passed and **0** left. UI lab (this run): the `dda0b79` lab with programs built from `dda0b79` passed 24 steps and left **3 entries in `tests/.tmp`** (`ui-e2e` 15 KB, `ui-e2e-result.json` 4 KB, `webview2-profile` 8,005 KB) and 0 in TMP; HEAD's lab with HEAD's programs passed 26 and left only `ui-e2e-result.json` (4 KB), which test-all deletes (a `review` folder beside it belonged to `vault-cases.mjs`, running at the same time). The user's temp folder now holds no folder with this project's test names (`ronin-pocket-vault-test-*`, `pocket-agent-deploys-*`, `-logs-*`, `-token-*`; names counted, nothing opened). | confirmed |
+| `34bc5e9` accept loop | The pause forced to zero (the old `continue`): **fails**, "the accept loop tried 19783 times in 300 ms". | 3 attempts in 300 ms, pass | claim 26,955 before and 3 after; the count before depends on the machine's load | confirmed |
+| `96759ed` Bearer | The old `strip_prefix("Bearer ")` put back: **fails** at the lower-case `bearer` assertion. | pass | `tests/review/agent-probe.mjs`: the agent built from `dda0b79` answers lower-case `bearer` with **401**, the shipped 0.1.1 agent with **200**; the other 12 answers are the same for both (non-loopback config refused with exit 2; no or wrong token 401; traversal, encoded dots, absolute path and chunked body 400; 9 KiB header and 20 KB body 413; slow client 400 after 5.1 and 5.4 s; 33rd connection reset; 200 once slots are free). | confirmed |
+| `9d40fe5`, `be4d9dd` KDF ceiling | The 0.1.0 constant put back: **fails**, "1048576 KiB, 16 passes, 8 lanes was accepted". | pass | `tests/review/vault-cases.mjs`: the app built from `dda0b79` accepts the old-ceiling file and one unlock try takes **11,487 ms with a peak of 1,050.8 MiB** working set (1,032.0 MiB private); claim 9,506 ms and 1,050.8 MiB. The shipped 0.1.1 app refuses it as VAULT UNREADABLE with the numbers, **peak 27.0 MiB** (claim 27.1); at the new ceiling an unlock try takes 1,865 ms and **282.9 MiB** (claim 1,110 ms, 282.8 MiB; the 0.1.0 app took 1,162 ms on the same case a few minutes later, so the time difference is load). All 9 cases refused, files untouched, 0 page errors. | confirmed |
+| `12463d5`, `b000906`, `d163a71` crash test | A writer that rewrites the file in place: **3 of 3 runs fail** (round 10: the file was 0 bytes after the kill; rounds 9 and 4: a reader found 0 bytes). Nothing was wrong in the real code, so this mutation is the "before". | 3 of 3 pass: 16 of 16 kills inside a write each time, 30, 35 and 37 reads | No writer process was left and nothing in `.scratch/test-tmp`. Every kill left a `.tmp` beside the file (16 of 16, removed by the test), which confirms the new low issue. | confirmed |
+| `8201f44` COPY and AUTO steps | New steps for behaviour that already worked, so nothing to fail before. | 26 of 26 steps, four times (the earlier attempt's suite, my direct run and both of my suite runs) | the `dda0b79` lab has 24 steps | confirmed |
+| `be4d9dd` version 0.1.1, versioned zip, smoke test | | | V.3 | confirmed |
+| `ef8199f` docs and audits | | | `cargo audit` 0.23.0, built into the scratch folder (earlier attempt): RustSec database at `bc59f0e` (2026-12-24), 1,691 advisories, 464 crates, `found: false`, no warnings. `npm audit` (this run): 0 vulnerabilities. | confirmed |
+
+### V.3 Release folder `builds/ronin-pocket/`
+
+* `sha256sum -c SHA256SUMS.txt`: 3 of 3 OK (the zip, BUILD.txt, SMOKE-TEST.txt).
+* BUILD.txt names `e1143583a7fd`. The studio's `tools/studio/scripts/check-releases.mjs`: ok, no
+  problems; 3 commits after the build commit, none outside the records.
+* The zip holds the 9 files of the claim. README.md, THIRD_PARTY_NOTICES.md and both examples are
+  byte-identical to `e114358`. LICENSE has the same text, but partly CRLF line endings (11,545 bytes
+  against git's 11,357): `scripts/release.mjs` copies the working-tree file, which has mixed line
+  endings. `licenses/OFL-B612.txt` equals `node_modules/@fontsource/b612/LICENSE`.
+* Version 0.1.1, new under D-026: `pocket-agent.exe version` prints "pocket-agent 0.1.1 (API 1)";
+  `ronin-pocket.exe` has ProductVersion and FileVersion 0.1.1.
+* The programs in the zip are byte-identical to the builder's `target/release` outputs in this
+  repository. A build of the same source in the clone, a different folder, is not byte-identical.
+  The app's printable strings are identical; the agent has the same messages in a different
+  order, which fits crate hashes that depend on the folder. Byte-for-byte reproducibility was
+  not shown. The behaviour checks in V.2 (ceiling, lower-case `bearer`, versions) all match the
+  source of `e114358`.
+* `node scripts/smoke-release.mjs <copy of the folder>`, run on a copy so that the shipped
+  SMOKE-TEST.txt and SHA256SUMS.txt stay as they were. It unpacked the zip into the clone's
+  `.scratch` and started the app from there: **PASS, 16 of 16**, 8.4 s. The lock screen appeared
+  1,474 ms after spawn (builder: 717 ms).
+
+### V.4 Regressions and screenshots
+
+* `scripts/screenshots.mjs` was driven against the **shipped** programs: `RONIN_POCKET_EXE` and
+  `RONIN_POCKET_POCKET_AGENT` pointed at the unpacked zip, and the test server came from the
+  verifier's build of `3481a16`. It ran the main journeys: new vault, key, first-contact host key, trust, agent
+  enrolment, health, services and projects, deploys, logs, vault settings, a changed host key, lock
+  and unlock, and the day theme at 412x915. Result: exit 0, 76 s, 11 captures. The script refuses any
+  capture whose layout does not fit the window. I opened captures 01, 05, 09 and 10. 05 has the same
+  layout as the committed `05-deploy-notifications.png`.
+* The UI end-to-end test passed 26 of 26 three times in this run on HEAD's programs.
+* New captures, both opened and checked: `docs/screenshots/review-w3-shipped-server-list.png` and
+  `docs/screenshots/review-w3-shipped-native-window.png` (listed in
+  [docs/screenshots/README.md](docs/screenshots/README.md)).
+* No regression was found in the app. The only failures were in the agent's end-to-end test (V.5).
+
+### V.5 Findings of this verification
+
+1. **Medium, new, not fixed: `agent_e2e` can leave its pocket-agent running.**
+   `start_agent` in `crates/pocket-agent/tests/agent_e2e.rs` keeps the child as a plain
+   `std::process::Child` until the agent has said "listening on". Its 20 s assertion fires between
+   lines. If it fires after the agent has already written both lines, nothing kills the agent. This
+   is the restart, where the first line is "recorded 1 spooled deploy events".
+   * It happened in this run: my third `cargo test -p pocket-agent --test agent_e2e` failed with
+     "agent did not start" after 60 s.
+   * Its agent (PID 29112, `target\debug\pocket-agent.exe`, config in a test folder that had already
+     been removed) kept listening on 127.0.0.1:47264.
+   * The next full suite then failed (V.1). I stopped that process by its PID.
+   * The same code was in `dda0b79`, so this predates wave 3.
+   * Suggested fix: wrap the child in the killing `Agent` guard right after `spawn`. `startProcess`
+     in `tests/e2e/lab.mjs` has the same gap on its 20 s timeout: it should kill the child.
+   * Not fixed here: a change to either file is a path outside the records for the studio's release
+     check. It would mark the 0.1.1 package as stale and need a 0.1.2 rebuild.
+2. **Low, new: `agent_e2e` is flaky on a loaded machine.**
+   * Of 8 completed runs at `3481a16` on 2026-12-26, 3 failed. Two failed with "agent did not
+     start": the earlier attempt at 01:55, and my run 3. Both times the restarted agent's first line
+     came after more than 20 s. The third failure was finding 1's orphan.
+   * The 3 runs at `dda0b79` and `ec6b13f` passed.
+   * Once, the `dda0b79` UI lab's agent also missed its 20 s start (it passed on the retry).
+   * Timed separately, the agent's start took 1.0 to 8.1 s in 17 starts (release and debug builds,
+     with and without the lab's service checks). The cause of the starts over 20 s was not isolated.
+   * Nothing in wave 3 changed the agent's start-up path. `34bc5e9` only touches the accept loop
+     after the listener is up.
+3. **Low, new: a killed test process leaves its test folder.**
+   * A test that is killed, rather than one that fails, still leaves its folder in
+     `.scratch/test-tmp`. Drop does not run.
+   * `test-all.mjs` counts only folders that appeared during its own run, so such a folder stays
+     until it is removed by hand. It is inside the repository and git-ignored.
+   * Seen: `agent-e2e-84456-0`, left when the second run of this verification was stopped.
+4. **Note:** the LICENSE line endings in the zip (V.3).
+5. **My own slip, no effect on the results.** My first `vault-cases.mjs` run on the 0.1.0 app broke
+   off at its second case with ENOENT. A second script of mine had deleted the clone's `tests/.tmp`
+   while that run was using it. The rerun above is clean, and no other run used that folder at the
+   time.
+
+### V.6 Open issues after this verification
+
+| Severity | Issue |
+| --- | --- |
+| high | Never built for or run on a phone (Android needs the SDK, the NDK and the Rust Android targets, which must not be installed here; iOS needs macOS). Unchanged. |
+| medium | pocket-agent never built or run on Linux; agentless mode, `systemctl` and `tail -F` tested only against the scripted test server. Unchanged. |
+| medium | New: `agent_e2e` leaves its pocket-agent running on 127.0.0.1:47264 when its start deadline fires after the agent printed its lines, and every later run then fails until the process is stopped (V.5, 1). |
+| low | New: `agent_e2e` is flaky under heavy load: 3 of 8 runs at HEAD failed on 2026-12-26 (V.5, 2). |
+| low | New: a killed test process leaves its folder in `.scratch/test-tmp`, and nothing removes it later (V.5, 3). |
+| low | The CI workflow has never run (no remote); neither audit runs in CI. |
+| low | Other local users on a server can keep the agent's 32 connection slots busy (left on purpose, W9). |
+| low | No screen-reader run (NVDA, TalkBack). |
+| low | A crash during a vault write leaves its encrypted `.tmp` file beside the vault; nothing removes it (confirmed: 16 of 16 kills in each crash-test run left one). |
+| low | The atomic write under a power cut is not tested; a process kill is. |
+
+### V.7 Records corrected
+
+* `ronin.project.json`:
+  * The review block now holds this verdict.
+  * `status_note` says the suite is not reliably green under load.
+  * The "clean test runs" entry says that a killed test process is not covered.
+  * Both new captures are listed.
+  * The builder's other figures stand: every one of them was reproduced, or is load-dependent as
+    noted in V.2.
+* `STATUS.md`: this verification, and the fresh-clone row, which said "not repeated for 0.1.1".
+* `docs/screenshots/README.md`: the two captures.
+
+### V.8 Scratch and processes
+
+* Processes: I stopped one process I had started, PID 29112, the agent left by `agent_e2e` run 3.
+  No other process started from this repository was left running. I checked by executable path,
+  and no port in 47260-47269 was left listening.
+* Scratch: I deleted `.scratch/verify-w3/`, about 16 GB: the clone with its `target`, the 0.1.0 and
+  HEAD programs, the unpacked zip, the advisory database, the cargo-audit build, the logs and my
+  one-off scripts. I also deleted a temporary copy of `tools/winshot.ps1` in `.scratch/tools/`,
+  which `scripts/screenshots.mjs` looks for two folders above the repository.
+* Nothing was written outside this repository and `builds/ronin-pocket/`, which I did not change.
